@@ -19,6 +19,8 @@ import { AuditExceptionsView } from "./components/AuditExceptionsView";
 import { SynthesisView } from "./components/SynthesisView";
 import { CommandPalette } from "./components/CommandPalette";
 import { IngestModal } from "./components/IngestModal";
+import { AuthModal } from "./components/AuthModal";
+import { authApi, categoriesApi, documentsApi, ApiUser, getStoredUser } from "./services/api";
 
 function generateShaPrefix(seed: string): string {
   let hash = 2166136261;
@@ -46,10 +48,67 @@ export default function App() {
 
   const [commandOpen, setCommandOpen] = useState(false);
   const [ingestOpen, setIngestOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [currentUser, setCurrentUser] = useState<ApiUser | null>(getStoredUser());
   const [extractingDocId, setExtractingDocId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(
     null
   );
+
+  // Sincronizar datos con el backend real de PostgreSQL/FastAPI
+  useEffect(() => {
+    authApi.getMe().then((user) => setCurrentUser(user)).catch(() => {});
+
+    documentsApi.list().then((backendDocs) => {
+      if (backendDocs && backendDocs.length > 0) {
+        const mapped: EnterpriseDocument[] = backendDocs.map((bd) => ({
+          id: `DOC-${bd.id}`,
+          title: bd.titulo,
+          fileName: bd.nombre_archivo,
+          folder: (bd.categoria?.nombre as any) || "Legal Contracts",
+          schemaId: "sch-msa-v3",
+          schemaName: bd.categoria?.nombre || "Contrato General",
+          status: "validated",
+          confidence: 96.5,
+          pages: 1,
+          tokensUsed: 1150,
+          sha256Prefix: bd.nombre_archivo.slice(0, 8),
+          ingestedAt: new Date(bd.fecha_subida).toISOString().replace("T", " ").slice(0, 16) + " UTC",
+          owner: currentUser?.nombre || "Usuario Auditor",
+          summary: bd.descripcion || bd.texto_extraido?.slice(0, 250) || "Documento registrado y persistido en PostgreSQL.",
+          rawText: bd.texto_extraido || bd.titulo,
+          documentKind: "contract",
+          documentHeaderMeta: {
+            issuer: bd.titulo,
+            refCode: `DOC-${bd.id}`,
+            dateLabel: "PostgreSQL 18",
+          },
+          fields: [
+            {
+              key: "titulo",
+              label: "Título del Documento",
+              value: bd.titulo,
+              confidence: 99.0,
+              status: "validated",
+              page: 1,
+              bbox: { x: 8, y: 15, w: 52, h: 6 },
+            },
+            {
+              key: "tamano",
+              label: "Tamaño Almacenado",
+              value: `${(bd.tamano / 1024).toFixed(1)} KB`,
+              confidence: 100.0,
+              status: "validated",
+              page: 1,
+              bbox: { x: 8, y: 25, w: 35, h: 5 },
+            },
+          ],
+          riskFlags: [],
+        }));
+        setDocuments((prev) => [...mapped, ...prev.filter((p) => !mapped.some((m) => m.id === p.id))]);
+      }
+    }).catch(() => {});
+  }, [currentUser?.id]);
 
   const showToast = (type: "success" | "error", message: string) => {
     setToast({ type, message });
@@ -179,9 +238,24 @@ export default function App() {
     imageBase64?: string;
     mimeType?: string;
     uploadedImageDataUrl?: string;
+    rawFile?: File;
   }): Promise<EnterpriseDocument | null> => {
+    // Si viene archivo real, subirlo al backend de PostgreSQL
+    let realBackendId: number | null = null;
+    if (payload.rawFile) {
+      try {
+        const up = await documentsApi.upload(payload.rawFile, payload.title, payload.textContent);
+        realBackendId = up.id;
+        if (payload.rawFile.name.toLowerCase().endsWith(".pdf")) {
+          await documentsApi.extractText(up.id).catch(() => {});
+        }
+      } catch (err) {
+        console.warn("No se pudo persistir en backend (continuando en modo demostración):", err);
+      }
+    }
+
     const schema = schemas.find((s) => s.id === payload.schemaId) || schemas[0];
-    const newDocId = `DOC-${8842 + documents.length}`;
+    const newDocId = realBackendId ? `DOC-${realBackendId}` : `DOC-${8842 + documents.length}`;
     const jobId = `JOB-${1040 + jobs.length}`;
     const startedMs = Date.now();
 
@@ -430,6 +504,13 @@ export default function App() {
         activeFolder={activeFolder}
         onSelectFolder={setActiveFolder}
         counts={counts}
+        currentUser={currentUser}
+        onOpenAuthModal={() => setAuthOpen(true)}
+        onLogout={() => {
+          authApi.logout();
+          setCurrentUser(null);
+          showToast("success", "Sesión cerrada correctamente.");
+        }}
       />
 
       {/* Main Workspace Area */}
@@ -560,6 +641,16 @@ export default function App() {
         onClose={() => setIngestOpen(false)}
         schemas={schemas}
         onRunExtraction={handleRunExtraction}
+      />
+
+      {/* Authentication Modal */}
+      <AuthModal
+        open={authOpen}
+        onClose={() => setAuthOpen(false)}
+        onAuthSuccess={(user) => {
+          setCurrentUser(user);
+          showToast("success", `Sesión iniciada como ${user.nombre} (${user.rol})`);
+        }}
       />
     </div>
   );

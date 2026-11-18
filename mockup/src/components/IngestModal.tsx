@@ -16,6 +16,7 @@ interface IngestModalProps {
     imageBase64?: string;
     mimeType?: string;
     uploadedImageDataUrl?: string;
+    rawFile?: File;
   }) => Promise<EnterpriseDocument | null>;
 }
 
@@ -36,6 +37,7 @@ export function IngestModal({
     dataUrl: string;
   } | null>(null);
   const [fileName, setFileName] = useState("");
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -45,6 +47,7 @@ export function IngestModal({
 
   const handleFile = (file: File) => {
     setErrorMsg(null);
+    setSelectedFile(file);
     setFileName(file.name);
     if (!title) {
       setTitle(file.name.replace(/\.[^/.]+$/, "").replace(/[_-]+/g, " "));
@@ -89,10 +92,12 @@ export function IngestModal({
         imageBase64: imagePayload?.base64,
         mimeType: imagePayload?.mimeType,
         uploadedImageDataUrl: imagePayload?.dataUrl,
+        rawFile: selectedFile || undefined,
       });
       setTitle("");
       setTextContent("");
       setImagePayload(null);
+      setSelectedFile(null);
       setFileName("");
       onClose();
     } catch (err: unknown) {

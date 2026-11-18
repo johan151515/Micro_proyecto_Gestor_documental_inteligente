@@ -1,0 +1,42 @@
+# Entornos virtuales de Python
+.venv/
+venv/
+env/
+ENV/
+backend/.venv/
+
+# Caches de Python y testing
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node & Frontend
+node_modules/
+mockup/node_modules/
+dist/
+mockup/dist/
+build/
+mockup/build/
+
+# Archivos de entorno y credenciales (mantener .env.example)
+.env
+.env.local
+.env.*.local
+backend/.env
+!*.example
+!backend/.env.example
+
+# Almacenamiento local de archivos procesados
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Logs y volcados del sistema
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+Thumbs.db
+.DS_Store

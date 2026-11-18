@@ -1,0 +1,21 @@
+# Entornos virtuales
+.venv/
+venv/
+env/
+ENV/
+
+# Bytecode de Python y caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Archivos de subidas locales
+uploads/*
+!uploads/.gitkeep
+
+# Variables de entorno secretas
+.env
+
+# Logs
+*.log

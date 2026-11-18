@@ -29,6 +29,9 @@ interface SidebarProps {
     schemas: number;
     folders: Record<Exclude<DocumentFolder, "all">, number>;
   };
+  currentUser?: { nombre: string; correo: string; rol: string } | null;
+  onOpenAuthModal?: () => void;
+  onLogout?: () => void;
 }
 
 const NAV_ITEMS: Array<{
@@ -226,19 +229,35 @@ export function Sidebar({
         </div>
       </div>
 
-      {/* Reviewer Account Footer */}
+      {/* Reviewer Account Footer / Auth Trigger */}
       <div className="p-3 border-t border-white/8 shrink-0">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-7 h-7 rounded bg-[#1e293b] border border-white/12 flex items-center justify-center text-[11px] font-semibold text-[#c3c0ff] shrink-0">
-            ER
+        <button
+          type="button"
+          onClick={onOpenAuthModal}
+          title={currentUser ? `Autenticado como ${currentUser.correo} (${currentUser.rol}). Clic para cambiar.` : "Iniciar sesión"}
+          className="w-full flex items-center justify-between gap-2 text-left hover:bg-white/5 p-1 rounded transition-colors"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-7 h-7 rounded bg-[#1e293b] border border-white/12 flex items-center justify-center text-[11px] font-semibold text-[#c3c0ff] shrink-0">
+              {currentUser ? currentUser.nombre.slice(0, 2).toUpperCase() : "ER"}
+            </div>
+            {!collapsed && (
+              <div className="min-w-0">
+                <div className="text-[12px] font-medium text-[#dae2fd] truncate">
+                  {currentUser ? currentUser.nombre : "Elena Rostova"}
+                </div>
+                <div className="text-[10px] text-[#64748b] truncate uppercase tracking-wider">
+                  {currentUser ? currentUser.rol : "Lead Auditor"}
+                </div>
+              </div>
+            )}
           </div>
           {!collapsed && (
-            <div className="min-w-0">
-              <div className="text-[12px] font-medium text-[#dae2fd] truncate">Elena Rostova</div>
-              <div className="text-[11px] text-[#64748b] truncate">Lead Document Auditor</div>
-            </div>
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-[#94a3b8] hover:text-white">
+              {currentUser ? "Perfil" : "Entrar"}
+            </span>
           )}
-        </div>
+        </button>
       </div>
     </aside>
   );
