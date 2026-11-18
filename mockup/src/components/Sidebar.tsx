@@ -66,6 +66,9 @@ export function Sidebar({
   activeFolder,
   onSelectFolder,
   counts,
+  currentUser,
+  onOpenAuthModal,
+  onLogout,
 }: SidebarProps) {
   return (
     <aside
@@ -239,15 +242,15 @@ export function Sidebar({
         >
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-7 h-7 rounded bg-[#1e293b] border border-white/12 flex items-center justify-center text-[11px] font-semibold text-[#c3c0ff] shrink-0">
-              {currentUser ? currentUser.nombre.slice(0, 2).toUpperCase() : "ER"}
+              {currentUser?.nombre ? currentUser.nombre.slice(0, 2).toUpperCase() : "ER"}
             </div>
             {!collapsed && (
               <div className="min-w-0">
                 <div className="text-[12px] font-medium text-[#dae2fd] truncate">
-                  {currentUser ? currentUser.nombre : "Elena Rostova"}
+                  {currentUser?.nombre || "Elena Rostova"}
                 </div>
                 <div className="text-[10px] text-[#64748b] truncate uppercase tracking-wider">
-                  {currentUser ? currentUser.rol : "Lead Auditor"}
+                  {currentUser?.rol || "Lead Auditor"}
                 </div>
               </div>
             )}
