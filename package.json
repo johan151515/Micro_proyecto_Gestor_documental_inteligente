@@ -1,0 +1,16 @@
+{
+  "name": "documind-enterprise",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "description": "DocuMind Enterprise — Gestor Documental Inteligente con FastAPI, PostgreSQL y React",
+  "scripts": {
+    "dev": "node scripts/dev.js",
+    "dev:backend": "node scripts/run-backend.js",
+    "dev:frontend": "npm --prefix mockup run dev",
+    "build": "npm --prefix mockup run build",
+    "start": "node scripts/start-unified.js",
+    "test": "node scripts/test.js",
+    "db:init": "node scripts/init-db.js"
+  }
+}

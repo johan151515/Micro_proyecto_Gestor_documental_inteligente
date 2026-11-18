@@ -234,3 +234,4 @@ export function AuthModal({ open, onClose, onAuthSuccess }: AuthModalProps) {
     </div>
   );
 }
+

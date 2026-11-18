@@ -2,7 +2,7 @@ import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.core.config import settings
@@ -134,4 +134,45 @@ async def legacy_ask_compat(request: Request):
     return {
         "answer": f"De acuerdo con el contenido auditado de '{title}', se verifica que los datos consultados respecto a '{question}' cumplen con los parámetros requeridos."
     }
+
+
+# -------------------------------------------------------------
+# Servir Frontend Compilado (Modo Fullstack Unificado / SPA)
+# -------------------------------------------------------------
+dist_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "mockup", "dist"))
+assets_path = os.path.join(dist_path, "assets")
+
+if os.path.isdir(assets_path):
+    app.mount("/assets", StaticFiles(directory=assets_path), name="static_assets")
+
+
+@app.get("/", include_in_schema=False)
+async def serve_index():
+    index_file = os.path.join(dist_path, "index.html")
+    if os.path.isfile(index_file):
+        return FileResponse(index_file)
+    return JSONResponse(
+        status_code=200,
+        content={"message": "DocuMind Enterprise API activa. Para ver la interfaz web completa, compila el frontend con 'npm run build'."}
+    )
+
+
+@app.get("/{full_path:path}", include_in_schema=False)
+async def serve_spa_fallback(full_path: str):
+    # Proteger rutas internas de API y documentación Swagger/Redoc
+    if full_path.startswith("api") or full_path.startswith("docs") or full_path.startswith("redoc") or full_path.startswith("openapi.json"):
+        return JSONResponse(status_code=404, content={"detail": "Not Found"})
+
+    # Si se solicita un archivo específico en dist (favicon, manifest, etc.)
+    candidate = os.path.join(dist_path, full_path)
+    if os.path.isfile(candidate):
+        return FileResponse(candidate)
+
+    # Fallback para rutas del frontend React (SPA)
+    index_file = os.path.join(dist_path, "index.html")
+    if os.path.isfile(index_file):
+        return FileResponse(index_file)
+
+    return JSONResponse(status_code=404, content={"detail": "Not Found"})
+
 
