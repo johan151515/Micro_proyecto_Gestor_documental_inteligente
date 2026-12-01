@@ -37,36 +37,36 @@ export function CommandPalette({
       {
         id: "nav-registry",
         group: "Navigation",
-        title: "Document Registry",
-        subtitle: "Open 3-pane document registry workbench",
+        title: "Registro de Documentos",
+        subtitle: "Explorador principal de gestión documental",
         action: () => onNavigateView("registry"),
       },
       {
         id: "nav-pipelines",
         group: "Navigation",
-        title: "OCR Queue & Pipelines",
-        subtitle: "Ingest and parse new documents",
+        title: "Flujos y Cola OCR",
+        subtitle: "Monitoreo y procesamiento de documentos",
         action: () => onNavigateView("pipelines"),
       },
       {
         id: "nav-audit",
         group: "Navigation",
-        title: "Audit & Exceptions",
-        subtitle: "Review low-confidence OCR fields",
+        title: "Auditoría y Excepciones",
+        subtitle: "Revisión de campos con baja confianza o alertas",
         action: () => onNavigateView("audit"),
       },
       {
         id: "nav-schemas",
         group: "Navigation",
-        title: "Schema Templates",
-        subtitle: "Configure extraction contracts",
+        title: "Plantillas de Esquemas",
+        subtitle: "Definición y contratos de extracción de datos",
         action: () => onNavigateView("schemas"),
       },
       {
         id: "nav-synthesis",
         group: "Navigation",
-        title: "Narrative Synthesis",
-        subtitle: "Cross-document AI audit report",
+        title: "Síntesis Narrativa",
+        subtitle: "Informe consolidado y análisis con IA",
         action: () => onNavigateView("synthesis"),
       },
     ];
@@ -121,7 +121,7 @@ export function CommandPalette({
                 onClose();
               }
             }}
-            placeholder="Jump to document, SHA-256 hash, schema, or view..."
+            placeholder="Ir a documento, hash SHA-256, esquema o vista..."
             autoFocus
             className="flex-1 bg-transparent text-[13px] text-[#dae2fd] placeholder:text-[#64748b] focus:outline-none"
           />
@@ -133,7 +133,7 @@ export function CommandPalette({
         <div className="max-h-80 overflow-y-auto divide-y divide-white/[0.04] p-1.5">
           {items.length === 0 ? (
             <div className="p-6 text-center text-[12px] text-[#94a3b8]">
-              No matching documents or commands found.
+              No se encontraron documentos ni comandos coincidentes.
             </div>
           ) : (
             items.map((item) => (

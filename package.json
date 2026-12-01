@@ -11,6 +11,8 @@
     "build": "npm --prefix mockup run build",
     "start": "node scripts/start-unified.js",
     "test": "node scripts/test.js",
-    "db:init": "node scripts/init-db.js"
+    "db:init": "node scripts/init-db.js",
+    "guidance:scan": "npx modern-web-guidance legacy-scan",
+    "guidance:search": "npx modern-web-guidance search"
   }
 }

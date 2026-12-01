@@ -105,10 +105,31 @@ export default function App() {
           ],
           riskFlags: [],
         }));
-        setDocuments((prev) => [...mapped, ...prev.filter((p) => !mapped.some((m) => m.id === p.id))]);
+        setDocuments(mapped);
+        if (mapped.length > 0) {
+          setSelectedDocId((prev) => (prev && mapped.some((m) => m.id === prev) ? prev : mapped[0].id));
+        }
       }
     }).catch(() => {});
   }, [currentUser?.id]);
+
+  const handleDeleteDocument = async (docId: string) => {
+    if (!window.confirm(`¿Está seguro de eliminar permanentemente el documento ${docId} y su archivo físico del almacenamiento?`)) {
+      return;
+    }
+    const numId = Number(docId.replace("DOC-", ""));
+    if (numId && !isNaN(numId)) {
+      try {
+        await documentsApi.delete(numId);
+      } catch (err) {
+        showToast("error", "Error al eliminar el documento en el servidor.");
+        return;
+      }
+    }
+    setDocuments((prev) => prev.filter((d) => d.id !== docId));
+    setSelectedDocId((prev) => (prev === docId ? null : prev));
+    showToast("success", `Documento ${docId} eliminado con éxito.`);
+  };
 
   const showToast = (type: "success" | "error", message: string) => {
     setToast({ type, message });
@@ -190,7 +211,7 @@ export default function App() {
         };
       })
     );
-    showToast("success", `Verified field "${fieldKey}" on ${docId}.`);
+    showToast("success", `Campo "${fieldKey}" verificado en ${docId}.`);
   };
 
   const handleApproveDocument = (docId: string) => {
@@ -210,7 +231,7 @@ export default function App() {
         };
       })
     );
-    showToast("success", `${docId} approved and committed as Validated.`);
+    showToast("success", `${docId} aprobado y guardado como Validado.`);
   };
 
   const handleBulkApprove = (docIds: string[]) => {
@@ -226,7 +247,7 @@ export default function App() {
           : doc
       )
     );
-    showToast("success", `Approved ${docIds.length} document(s).`);
+    showToast("success", `${docIds.length} documento(s) aprobados con éxito.`);
   };
 
   const handleRunExtraction = async (payload: {
@@ -288,17 +309,17 @@ export default function App() {
       setJobs((prev) =>
         prev.map((j) =>
           j.id === jobId
-            ? { ...j, stage: "failed", error: data.error || "Extraction failed" }
+            ? { ...j, stage: "failed", error: data.error || "Falló la extracción" }
             : j
         )
       );
-      throw new Error(data.error || "Failed to extract document via Gemini API.");
+      throw new Error(data.error || "Error al extraer el documento mediante Gemini.");
     }
 
     const fields: ExtractedField[] = (data.fields || []).map(
       (f: ExtractedField, idx: number) => ({
-        key: f.key || `field_${idx + 1}`,
-        label: f.label || f.key || `Field ${idx + 1}`,
+        key: f.key || `campo_${idx + 1}`,
+        label: f.label || f.key || `Campo ${idx + 1}`,
         value: String(f.value ?? ""),
         confidence: Number(f.confidence ?? 95),
         status:
@@ -328,15 +349,15 @@ export default function App() {
       tokensUsed: Math.max(850, (payload.textContent?.length || 1200) * 2),
       sha256Prefix: generateShaPrefix(payload.title + Date.now()),
       ingestedAt: new Date().toISOString().replace("T", " ").slice(0, 16) + " UTC",
-      owner: "Elena Rostova",
-      summary: data.summary || "Document parsed and schema fields extracted.",
+      owner: currentUser?.nombre || "Elena Rostova",
+      summary: data.summary || "Documento procesado y campos del esquema extraídos.",
       rawText: data.ocrTranscript || payload.textContent || payload.title,
       uploadedImageDataUrl: payload.uploadedImageDataUrl,
       documentKind: payload.uploadedImageDataUrl ? "uploaded" : "contract",
       documentHeaderMeta: {
         issuer: payload.title,
         refCode: newDocId,
-        dateLabel: "Ingested Live",
+        dateLabel: "Ingestado en Vivo",
       },
       fields,
       riskFlags: data.riskFlags || [],
@@ -358,7 +379,7 @@ export default function App() {
     setSelectedDocId(createdDoc.id);
     setInspectorOpen(true);
     setActiveView("registry");
-    showToast("success", `Extracted ${fields.length} schema fields for ${createdDoc.id}.`);
+    showToast("success", `Se extrajeron ${fields.length} campos del esquema para ${createdDoc.id}.`);
     return createdDoc;
   };
 
@@ -378,7 +399,7 @@ export default function App() {
       });
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || "Re-extraction failed.");
+        throw new Error(data.error || "Falló la re-extracción.");
       }
 
       const updatedFields: ExtractedField[] = (data.fields || []).map(
@@ -415,9 +436,9 @@ export default function App() {
             : d
         )
       );
-      showToast("success", `Re-ran AI extraction for ${doc.id}.`);
+      showToast("success", `Extracción con IA re-ejecutada para ${doc.id}.`);
     } catch (err: unknown) {
-      showToast("error", err instanceof Error ? err.message : "Re-extraction failed.");
+      showToast("error", err instanceof Error ? err.message : "Falló la re-extracción.");
     } finally {
       setExtractingDocId(null);
     }
@@ -440,11 +461,11 @@ export default function App() {
     });
     const data = await res.json();
     if (!res.ok) {
-      showToast("error", data.error || "Unable to answer question.");
+      showToast("error", data.error || "No se pudo responder a la pregunta.");
       return;
     }
 
-    const answer = data.answer || "No answer returned.";
+    const answer = data.answer || "No se obtuvo respuesta.";
     const timestamp = new Date().toISOString().slice(11, 16) + " UTC";
     setDocuments((prev) =>
       prev.map((d) =>
@@ -481,10 +502,10 @@ export default function App() {
     });
     const data = await res.json();
     if (!res.ok) {
-      throw new Error(data.error || "Synthesis request failed.");
+      throw new Error(data.error || "Falló la solicitud de síntesis.");
     }
     return {
-      headline: data.headline || "Cross-Document Synthesis Report",
+      headline: data.headline || "Informe de Síntesis Cross-Documental",
       executiveBrief: data.executiveBrief || "",
       keyFindings: data.keyFindings || [],
       recommendedActions: data.recommendedActions || [],
@@ -551,6 +572,7 @@ export default function App() {
                   onApproveDocument={handleApproveDocument}
                   onReExtractDocument={handleReExtractDocument}
                   onAskQuestion={handleAskQuestion}
+                  onDeleteDocument={handleDeleteDocument}
                   isExtracting={extractingDocId === selectedDocument?.id}
                 />
               )}
@@ -582,7 +604,7 @@ export default function App() {
               }
               onAddSchema={(created) => {
                 setSchemas((prev) => [created, ...prev]);
-                showToast("success", `Schema "${created.name}" saved.`);
+                showToast("success", `Esquema "${created.name}" guardado.`);
               }}
             />
           )}

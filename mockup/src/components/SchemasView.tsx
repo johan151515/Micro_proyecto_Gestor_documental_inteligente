@@ -66,19 +66,19 @@ export function SchemasView({ schemas, onUpdateThreshold, onAddSchema }: Schemas
         <div className="flex items-end justify-between gap-4 border-b border-white/8 pb-4">
           <div>
             <h2 className="text-[20px] font-semibold text-[#dae2fd] tracking-tight">
-              Extraction Schema Templates
+              Plantillas de Esquemas de Extracción
             </h2>
             <p className="text-[13px] text-[#94a3b8] mt-1">
-              Define typed JSON extraction contracts and minimum OCR confidence thresholds for human-in-the-loop routing.
+              Define contratos de extracción JSON tipados y umbrales de precisión OCR para control de calidad y auditoría.
             </p>
           </div>
           <button
             type="button"
             onClick={() => setCreating(true)}
-            className="h-9 px-3.5 rounded bg-[#4f46e5] hover:bg-[#4338ca] text-white text-[12px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            className="h-9 px-3.5 rounded bg-[#4f46e5] hover:bg-[#4338ca] text-white text-[12px] font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-sm transition-colors"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>New Schema</span>
+            <span>Nuevo Esquema</span>
           </button>
         </div>
 

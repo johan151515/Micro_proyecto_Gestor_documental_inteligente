@@ -17,27 +17,27 @@ const STATUS_CONFIG: Record<
   }
 > = {
   validated: {
-    label: "Validated",
-    shortLabel: "Validated",
+    label: "Validado",
+    shortLabel: "Validado",
     classes: "bg-emerald-500/12 text-[#34d399] border-emerald-500/25",
     Icon: CheckCircle2,
   },
   processing: {
-    label: "AI Parsing",
-    shortLabel: "Parsing",
+    label: "Procesando IA",
+    shortLabel: "Extrayendo",
     classes: "bg-blue-500/12 text-[#60a5fa] border-blue-500/25",
     Icon: Loader2,
     spin: true,
   },
   warning: {
-    label: "Low Confidence",
-    shortLabel: "Review",
+    label: "Baja Confianza",
+    shortLabel: "Revisar",
     classes: "bg-amber-500/12 text-[#fbbf24] border-amber-500/25",
     Icon: AlertTriangle,
   },
   failed: {
-    label: "Extraction Failed",
-    shortLabel: "Failed",
+    label: "Extracción Fallida",
+    shortLabel: "Fallido",
     classes: "bg-rose-500/12 text-[#f87171] border-rose-500/25",
     Icon: XCircle,
   },

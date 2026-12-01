@@ -15,8 +15,9 @@ class CategoryUpdate(BaseModel):
 
 class CategoryResponse(CategoryBase):
     id: int
+    usuario_id: Optional[int] = None
     fecha_creacion: datetime
+    fecha_actualizacion: Optional[datetime] = None
     documentos_count: Optional[int] = 0
 
     model_config = ConfigDict(from_attributes=True)
-

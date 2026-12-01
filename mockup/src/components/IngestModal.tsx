@@ -76,16 +76,16 @@ export function IngestModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!textContent.trim() && !imagePayload) {
-      setErrorMsg("Attach an image/document file or paste document text.");
+    if (!textContent.trim() && !imagePayload && !selectedFile) {
+      setErrorMsg("Adjunta un archivo de documento o pega el contenido de texto.");
       return;
     }
     setLoading(true);
     setErrorMsg(null);
     try {
       await onRunExtraction({
-        title: title.trim() || fileName || "Ingested Enterprise Document",
-        fileName: fileName || "ingested_document.txt",
+        title: title.trim() || fileName || "Documento Ingestado",
+        fileName: fileName || "documento_ingestado.pdf",
         folder: selectedSchema.folder,
         schemaId: selectedSchema.id,
         textContent: textContent.trim() || undefined,
@@ -101,7 +101,7 @@ export function IngestModal({
       setFileName("");
       onClose();
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : "Extraction failed.");
+      setErrorMsg(err instanceof Error ? err.message : "Error durante la extracción.");
     } finally {
       setLoading(false);
     }
@@ -109,22 +109,23 @@ export function IngestModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#0b0f19]/80 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-[#0b0f19]/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150"
       onClick={onClose}
     >
       <form
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl rounded-lg bg-[#1e293b] border border-white/15 shadow-2xl overflow-hidden"
+        className="w-full max-w-xl rounded-xl bg-[#1e293b] border border-white/15 shadow-2xl overflow-hidden flex flex-col"
       >
         <div className="px-5 py-3.5 border-b border-white/10 bg-[#131b2e] flex items-center justify-between">
           <h3 className="text-[15px] font-semibold text-[#dae2fd]">
-            Ingest Document for OCR &amp; AI Extraction
+            Ingestar Documento para Extracción OCR e IA
           </h3>
           <button
             type="button"
             onClick={onClose}
-            className="text-[#94a3b8] hover:text-white"
+            aria-label="Cerrar modal"
+            className="w-7 h-7 rounded flex items-center justify-center text-[#94a3b8] hover:text-white hover:bg-white/5 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -132,7 +133,7 @@ export function IngestModal({
 
         <div className="p-5 space-y-3.5">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[11px] text-[#94a3b8]">Quick Load Sample:</span>
+            <span className="text-[11px] text-[#94a3b8]">Cargar Ejemplo Rápido:</span>
             {SAMPLE_INGEST_PRESETS.map((preset) => (
               <button
                 key={preset.id}
@@ -144,7 +145,7 @@ export function IngestModal({
                   setTextContent(preset.rawText);
                   setImagePayload(null);
                 }}
-                className="h-6 px-2 rounded bg-[#0b0f19] border border-white/10 hover:border-[#4f46e5] text-[11px] text-[#c3c0ff]"
+                className="h-6 px-2.5 rounded bg-[#0b0f19] border border-white/10 hover:border-[#4f46e5] text-[11px] text-[#c3c0ff] transition-colors"
               >
                 {preset.title}
               </button>
@@ -153,18 +154,18 @@ export function IngestModal({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] text-[#94a3b8] mb-1">Document Title</label>
+              <label className="block text-[11px] text-[#94a3b8] mb-1 font-medium">Título del Documento</label>
               <input
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g., Horizon BioTech MSA"
+                placeholder="Ej. Contrato Marco de Infraestructura"
                 className="w-full h-8 px-2.5 rounded bg-[#0b0f19] border border-white/10 focus:border-[#4f46e5] focus:outline-none text-[12px] text-white"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] text-[#94a3b8] mb-1">Extraction Schema</label>
+              <label className="block text-[11px] text-[#94a3b8] mb-1 font-medium">Plantilla de Esquema</label>
               <select
                 value={schemaId}
                 onChange={(e) => setSchemaId(e.target.value)}
@@ -181,12 +182,12 @@ export function IngestModal({
 
           <div
             onClick={() => fileRef.current?.click()}
-            className="p-3 rounded border border-dashed border-white/15 bg-[#0b0f19] hover:border-white/30 flex items-center justify-between cursor-pointer"
+            className="p-3.5 rounded-lg border border-dashed border-white/20 bg-[#0b0f19] hover:border-[#4f46e5] flex items-center justify-between cursor-pointer transition-colors"
           >
             <input
               ref={fileRef}
               type="file"
-              accept=".txt,.md,.csv,.json,.png,.jpg,.jpeg,.webp"
+              accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.md"
               className="hidden"
               onChange={(e) => {
                 const file = e.target.files?.[0];
@@ -197,25 +198,25 @@ export function IngestModal({
               <Upload className="w-4 h-4 text-[#c3c0ff]" />
               <span>
                 {imagePayload
-                  ? `Image attached: ${imagePayload.name}`
+                  ? `Imagen adjunta: ${imagePayload.name}`
                   : fileName
-                    ? `Loaded: ${fileName}`
-                    : "Upload scanned image (PNG/JPG) or text file"}
+                    ? `Archivo listo: ${fileName}`
+                    : "Cargar documento PDF o imagen escaneada (PNG/JPG)"}
               </span>
             </div>
-            <span className="text-[11px] text-[#64748b]">Browse</span>
+            <span className="text-[11px] px-2 py-0.5 rounded bg-white/5 text-[#94a3b8] border border-white/8">Examinar</span>
           </div>
 
           <div>
-            <label className="block text-[11px] text-[#94a3b8] mb-1">
-              Document Text Content
+            <label className="block text-[11px] text-[#94a3b8] mb-1 font-medium">
+              Contenido de Texto o Transcripción
             </label>
             <textarea
               rows={5}
               value={textContent}
               onChange={(e) => setTextContent(e.target.value)}
-              placeholder="Paste raw document text, invoice lines, or contract clauses..."
-              className="w-full p-2.5 rounded bg-[#0b0f19] border border-white/10 focus:border-[#4f46e5] focus:outline-none font-mono text-[11px] text-white"
+              placeholder="Pega aquí el texto del documento, cláusulas contractuales o detalles..."
+              className="w-full p-2.5 rounded bg-[#0b0f19] border border-white/10 focus:border-[#4f46e5] focus:outline-none font-mono text-[11px] text-white leading-relaxed"
             />
           </div>
 
@@ -230,17 +231,17 @@ export function IngestModal({
           <button
             type="button"
             onClick={onClose}
-            className="h-8 px-3 rounded border border-white/12 text-[12px] text-[#94a3b8] hover:text-white"
+            className="h-8 px-3 rounded border border-white/12 text-[12px] text-[#94a3b8] hover:text-white hover:bg-white/5 transition-colors"
           >
-            Cancel
+            Cancelar
           </button>
           <button
             type="submit"
             disabled={loading}
-            className="h-8 px-3.5 rounded bg-[#4f46e5] hover:bg-[#4338ca] disabled:opacity-50 text-white text-[12px] font-medium flex items-center gap-1.5"
+            className="h-8 px-3.5 rounded bg-[#4f46e5] hover:bg-[#4338ca] disabled:opacity-50 text-white text-[12px] font-medium flex items-center gap-1.5 transition-colors shadow-sm"
           >
             {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />}
-            <span>{loading ? "Extracting..." : "Run AI Extraction"}</span>
+            <span>{loading ? "Procesando con IA..." : "Iniciar Extracción con IA"}</span>
           </button>
         </div>
       </form>

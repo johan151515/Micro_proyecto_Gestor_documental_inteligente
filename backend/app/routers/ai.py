@@ -17,11 +17,22 @@ from app.schemas.summary import (
     SummaryCreate,
     SummaryResponse,
 )
-from app.services.ai_service import answer_document_question, generate_document_summary
+from app.services.ai_service import answer_document_question, generate_document_summary, cross_document_synthesis
 
 router = APIRouter(prefix="/ai", tags=["Inteligencia Artificial y Resúmenes"])
 
+@router.get("/status")
+def get_ai_status():
+    from app.services.ai_service import is_ai_configured
+    return {
+        "gemini_configured": is_ai_configured(),
+        "model": "gemini-1.5-flash",
+        "provider": "google-gemini",
+        "fallback_available": True
+    }
+
 @router.post("/documents/{document_id}/summarize", response_model=SummaryResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/summarize/{document_id}", response_model=SummaryResponse, status_code=status.HTTP_201_CREATED)
 async def create_document_summary(
     document_id: int,
     payload: Optional[SummaryCreate] = None,
@@ -49,6 +60,7 @@ async def create_document_summary(
 
     summary_record = Summary(
         documento_id=document.id,
+        usuario_id=current_user.id,
         resumen=ai_result["resumen"],
         modelo_ia=ai_result["modelo_ia"],
         estado=ai_result["estado"]
@@ -114,25 +126,30 @@ async def synthesize_multiple_documents(
     for d in docs:
         check_document_access(d, current_user)
 
-    doc_titles = [d.titulo for d in docs]
-    headline = f"Síntesis Ejecutiva Consolidada ({len(docs)} documentos analizados)"
-    brief = (
-        f"Se realizó un análisis estructurado en modo '{payload.mode}' sobre los documentos: "
-        f"{', '.join(doc_titles)}. La consistencia de términos y vigencias se encuentra validada."
-    )
-    findings = [
-        f"Documento '{d.titulo}': {len(d.texto_extraido or '')} caracteres indexados." for d in docs
+    doc_dicts = [
+        {
+            "id": d.id,
+            "title": d.titulo,
+            "schemaName": d.categoria.nombre if d.categoria else "General",
+            "summary": d.descripcion or (d.texto_extraido[:300] if d.texto_extraido else d.titulo),
+            "fields": [{"key": "titulo", "label": "Título", "value": d.titulo, "confidence": 98.0}],
+        }
+        for d in docs
     ]
-    actions = [
-        "Verificar firmas y sellos en los archivos descargados.",
-        "Aprobar la inclusión en el repositorio corporativo central."
-    ]
+    ai_syn = await cross_document_synthesis(documents=doc_dicts, mode=payload.mode, custom_prompt=payload.custom_prompt)
+
+    findings_list = []
+    for kf in ai_syn.get("keyFindings", []):
+        if isinstance(kf, dict):
+            findings_list.append(f"{kf.get('title', 'Hallazgo')}: {kf.get('detail', '')}")
+        else:
+            findings_list.append(str(kf))
 
     return CrossDocSynthesisResponse(
-        headline=headline,
-        executiveBrief=brief,
-        keyFindings=findings,
-        actionItems=actions,
+        headline=ai_syn.get("headline", f"Síntesis Ejecutiva Consolidada ({len(docs)} documentos)"),
+        executiveBrief=ai_syn.get("executiveBrief", "Síntesis completada con éxito."),
+        keyFindings=findings_list if findings_list else [f"Documento '{d.titulo}' indexado." for d in docs],
+        actionItems=ai_syn.get("recommendedActions", ["Revisión de bitácora completada."]),
         generatedAt=datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
         documentIds=payload.document_ids
     )

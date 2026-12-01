@@ -27,11 +27,11 @@ interface PipelineQueueViewProps {
 }
 
 const PIPELINE_STAGES = [
-  { id: "ingestion", label: "01. Ingestion & SHA-256" },
-  { id: "ocr_layout", label: "02. Layout & OCR Pass" },
-  { id: "entity_extraction", label: "03. AI Entity Extraction" },
-  { id: "schema_validation", label: "04. Schema & Risk Audit" },
-  { id: "completed", label: "05. Registry Commit" },
+  { id: "ingestion", label: "01. Ingesta y SHA-256" },
+  { id: "ocr_layout", label: "02. Detección y OCR" },
+  { id: "entity_extraction", label: "03. Extracción con IA" },
+  { id: "schema_validation", label: "04. Validación de Esquema" },
+  { id: "completed", label: "05. Registro en BD" },
 ] as const;
 
 export function PipelineQueueView({
@@ -152,10 +152,10 @@ export function PipelineQueueView({
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-white/8 pb-4">
           <div>
             <h2 className="text-[20px] font-semibold text-[#dae2fd] tracking-tight">
-              OCR Queue &amp; Extraction Pipeline
+              Cola y Flujos de Procesamiento OCR
             </h2>
             <p className="text-[13px] text-[#94a3b8] mt-1">
-              Ingest scanned document images or structured text payloads through Gemini multimodal OCR and schema validation.
+              Ingesta documentos PDF, imágenes o texto a través del motor de extracción OCR y validación de esquemas.
             </p>
           </div>
 
@@ -166,10 +166,10 @@ export function PipelineQueueView({
                 type="button"
                 disabled={submitting}
                 onClick={() => handleRunSample(preset.id)}
-                className="h-8 px-3 rounded border border-white/12 text-[12px] text-[#c7c4d8] hover:text-white hover:bg-white/5 disabled:opacity-50 flex items-center gap-1.5 whitespace-nowrap"
+                className="h-8 px-3 rounded border border-white/12 text-[12px] text-[#c7c4d8] hover:text-white hover:bg-white/5 disabled:opacity-50 flex items-center gap-1.5 whitespace-nowrap transition-colors"
               >
                 <Play className="w-3 h-3 text-[#c3c0ff]" />
-                <span>Run Sample: {preset.title.split(" ")[0]}</span>
+                <span>Probar: {preset.title.split(" ")[0]}</span>
               </button>
             ))}
           </div>
@@ -179,10 +179,10 @@ export function PipelineQueueView({
         <div className="rounded-lg border border-white/8 bg-[#131b2e] p-4">
           <div className="flex items-center justify-between mb-3">
             <span className="text-[12px] font-semibold text-[#dae2fd]">
-              Active Pipeline Stage
+              Etapa Activa del Flujo
             </span>
             <span className="text-[11px] font-mono text-[#94a3b8]">
-              {latestJob ? `${latestJob.title} · ${latestJob.stage}` : "Idle — Ready for ingestion"}
+              {latestJob ? `${latestJob.title} · ${latestJob.stage}` : "En espera — Listo para procesar"}
             </span>
           </div>
 

@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 480  # 8 horas de sesión
 
     # Base de datos
-    DATABASE_URL: str = "postgresql://postgres:postgres@localhost:5432/documind_db"
+    DATABASE_URL: str = "postgresql+psycopg://postgres:postgres@localhost:5432/gestor_documentos"
 
     # Almacenamiento local de archivos
     UPLOAD_DIR: str = "uploads"

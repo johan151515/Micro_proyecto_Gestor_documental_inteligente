@@ -21,13 +21,18 @@ class DocumentResponse(BaseModel):
     titulo: str
     descripcion: Optional[str] = None
     nombre_archivo: str
+    nombre_original: Optional[str] = None
+    nombre_interno: Optional[str] = None
     ruta_archivo: str
+    extension: Optional[str] = ".pdf"
+    tipo_mime: Optional[str] = "application/pdf"
     tipo_archivo: str
     tamano: int
     texto_extraido: Optional[str] = None
     usuario_id: int
     categoria_id: Optional[int] = None
     fecha_subida: datetime
+    fecha_actualizacion: Optional[datetime] = None
     categoria: Optional[CategoryResponse] = None
     metadatos_ocr: Optional[str] = None
 
@@ -41,4 +46,3 @@ class DocumentExtractionResponse(BaseModel):
     caracteres: int
     requiere_ocr: bool = False
     mensaje: str
-

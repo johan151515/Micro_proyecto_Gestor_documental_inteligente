@@ -38,14 +38,14 @@ export function AuditExceptionsView({
         <div className="flex items-end justify-between gap-4 border-b border-white/8 pb-4">
           <div>
             <h2 className="text-[20px] font-semibold text-[#dae2fd] tracking-tight">
-              Human-in-the-Loop Audit &amp; Exceptions
+              Auditoría y Gestión de Excepciones OCR
             </h2>
             <p className="text-[13px] text-[#94a3b8] mt-1">
-              Verify low-confidence OCR extractions, resolve stamp or skew anomalies, and promote audited records to Validated status.
+              Verifica extracciones con baja confianza, resuelve anomalías de escaneo y aprueba los documentos auditados.
             </p>
           </div>
           <div className="font-mono tabular-nums text-[12px] text-[#fbbf24]">
-            {exceptionDocs.length} pending review
+            {exceptionDocs.length} pendientes de revisión
           </div>
         </div>
 
@@ -53,10 +53,10 @@ export function AuditExceptionsView({
           <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/8 p-8 text-center space-y-2">
             <CheckCircle2 className="w-7 h-7 text-[#34d399] mx-auto" />
             <div className="text-[15px] font-semibold text-[#dae2fd]">
-              All OCR Exceptions Resolved
+              Todas las Excepciones han sido Resueltas
             </div>
             <p className="text-[12px] text-[#94a3b8] max-w-md mx-auto">
-              Every indexed document currently meets its schema confidence gate and cryptographic audit requirements.
+              Todos los documentos indexados cumplen actualmente con los umbrales de precisión OCR y requisitos normativos.
             </p>
           </div>
         ) : (
@@ -76,7 +76,7 @@ export function AuditExceptionsView({
                         <span aria-hidden="true">·</span>
                         <span>{doc.schemaName}</span>
                         <span aria-hidden="true">·</span>
-                        <span>Mean OCR {doc.confidence.toFixed(1)}%</span>
+                        <span>Precisión OCR {doc.confidence.toFixed(1)}%</span>
                       </div>
                       <h3 className="text-[15px] font-semibold text-[#dae2fd] mt-0.5">
                         {doc.title}
@@ -88,9 +88,9 @@ export function AuditExceptionsView({
                       <button
                         type="button"
                         onClick={() => onSelectDocForInspector(doc)}
-                        className="h-8 px-2.5 rounded border border-white/12 text-[12px] text-[#c7c4d8] hover:text-white hover:bg-white/5"
+                        className="h-8 px-2.5 rounded border border-white/12 text-[12px] text-[#c7c4d8] hover:text-white hover:bg-white/5 transition-colors"
                       >
-                        Open Scan
+                        Abrir Visor
                       </button>
                       <button
                         type="button"

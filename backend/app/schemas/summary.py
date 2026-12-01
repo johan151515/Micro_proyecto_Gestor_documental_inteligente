@@ -14,6 +14,7 @@ class SummaryCreate(BaseModel):
 class SummaryResponse(SummaryBase):
     id: int
     documento_id: int
+    usuario_id: Optional[int] = None
     fecha_generacion: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -41,4 +42,3 @@ class CrossDocSynthesisResponse(BaseModel):
     actionItems: List[str]
     generatedAt: str
     documentIds: List[int]
-

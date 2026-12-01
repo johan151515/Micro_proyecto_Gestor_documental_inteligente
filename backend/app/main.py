@@ -53,87 +53,74 @@ def health_check():
         "upload_dir_configured": os.path.exists(settings.upload_path),
     }
 
+from app.services.ai_service import (
+    extract_structured_fields,
+    cross_document_synthesis,
+    answer_document_question
+)
+
 # -------------------------------------------------------------
 # Endpoints de compatibilidad transparente con el frontend actual
+# Conectados a la inteligencia artificial real de Gemini / PyMuPDF
 # -------------------------------------------------------------
-@app.post("/api/documents/extract", tags=["Compatibilidad Frontend"])
+@app.post("/api/documents/extract", tags=["Compatibilidad Frontend / IA"])
 async def legacy_extract_compat(request: Request):
-    """Mantiene compatibilidad con el modal de ingesta rápida del frontend actual."""
+    """Extrae campos del esquema estructurados mediante Gemini AI y PyMuPDF."""
     try:
         data = await request.json()
     except Exception:
         data = {}
 
     title = data.get("title", "Documento")
-    fields = data.get("schemaFields", [])
+    schema_name = data.get("schemaName", "General")
+    schema_fields = data.get("schemaFields", [])
+    text_content = data.get("textContent")
 
-    extracted = []
-    for i, f in enumerate(fields):
-        extracted.append({
-            "key": f.get("key", f"field_{i+1}"),
-            "label": f.get("label", f"Campo {i+1}"),
-            "value": f"Valor extraído para {f.get('label', 'campo')}",
-            "confidence": round(96.0 - (i * 0.8), 1),
-            "status": "validated",
-            "page": 1,
-            "bbox": {"x": 10 + (i * 4), "y": 18 + (i * 9), "w": 42, "h": 6}
-        })
+    return await extract_structured_fields(
+        title=title,
+        schema_name=schema_name,
+        schema_fields=schema_fields,
+        text_content=text_content
+    )
 
-    return {
-        "overallConfidence": 95.8,
-        "summary": f"Procesamiento y extracción de esquema completado exitosamente para '{title}'.",
-        "ocrTranscript": data.get("textContent") or f"Transcripción del documento {title}.",
-        "fields": extracted,
-        "riskFlags": [
-            {
-                "severity": "low",
-                "clause": "Cláusula contractual estándar",
-                "explanation": "No se detectaron riesgos de incumplimiento normativo."
-            }
-        ]
-    }
-
-@app.post("/api/documents/synthesize", tags=["Compatibilidad Frontend"])
+@app.post("/api/documents/synthesize", tags=["Compatibilidad Frontend / IA"])
 async def legacy_synthesize_compat(request: Request):
-    """Mantiene compatibilidad con la vista de síntesis narrativa del frontend actual."""
+    """Síntesis cognitiva cross-documental multi-expediente con Gemini AI."""
     try:
         data = await request.json()
     except Exception:
         data = {}
 
     docs = data.get("documents", [])
-    count = len(docs)
     mode = data.get("mode", "executive")
+    custom_prompt = data.get("customPrompt")
 
-    return {
-        "headline": f"Informe Consolidado DocuMind ({count} documentos)",
-        "executiveBrief": f"Análisis en modo '{mode}' ejecutado sobre {count} documento(s). Todos los términos se validaron correctamente.",
-        "keyFindings": [
-            "Partes y entidades contratantes completamente identificadas.",
-            "Términos de pago y plazos de vigencia sin inconsistencias.",
-            "Integridad documental verificada mediante hash SHA-256."
-        ],
-        "actionItems": [
-            "Proceder a la aprobación en la bitácora de auditoría.",
-            "Archivar registros con permisos de solo lectura para auditores."
-        ]
-    }
+    return await cross_document_synthesis(
+        documents=docs,
+        mode=mode,
+        custom_prompt=custom_prompt
+    )
 
-@app.post("/api/documents/ask", tags=["Compatibilidad Frontend"])
+@app.post("/api/documents/ask", tags=["Compatibilidad Frontend / IA"])
 async def legacy_ask_compat(request: Request):
-    """Mantiene compatibilidad con la pestaña de preguntas en el Inspector."""
+    """Preguntas y respuestas contextualizadas con Gemini AI sobre el texto del documento."""
     try:
         data = await request.json()
     except Exception:
         data = {}
 
-    question = data.get("question", "¿Pregunta?")
+    question = data.get("question", "¿Cuál es el resumen?")
     doc_meta = data.get("document", {})
     title = doc_meta.get("title", "el documento")
+    raw_text = doc_meta.get("rawText") or doc_meta.get("summary") or title
 
-    return {
-        "answer": f"De acuerdo con el contenido auditado de '{title}', se verifica que los datos consultados respecto a '{question}' cumplen con los parámetros requeridos."
-    }
+    answer = await answer_document_question(
+        title=title,
+        text_content=raw_text,
+        question=question
+    )
+
+    return {"answer": answer}
 
 
 # -------------------------------------------------------------

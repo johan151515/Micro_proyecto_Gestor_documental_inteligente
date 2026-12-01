@@ -1,8 +1,9 @@
 import os
 from typing import Any, List, Optional
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status, Query
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
+from sqlalchemy import or_
 
 from app.database.connection import get_db
 from app.dependencies.authentication import get_current_user
@@ -24,30 +25,36 @@ def check_document_access(document: Document, current_user: User):
         )
 
 @router.post("", response_model=DocumentResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/upload", response_model=DocumentResponse, status_code=status.HTTP_201_CREATED)
 async def upload_document(
     file: UploadFile = File(...),
-    titulo: str = Form(...),
+    titulo: Optional[str] = Form(None),
     descripcion: Optional[str] = Form(None),
     categoria_id: Optional[int] = Form(None),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ) -> Any:
     """
-    Sube un archivo (PDF o imagen), valida tamaño y tipo, lo guarda en disco y registra en PostgreSQL.
+    Sube un archivo (PDF o imagen), valida tamaño y tipo, lo guarda en disco permanente y registra en PostgreSQL.
     """
-    # Validar categoría si fue provista
-    if categoria_id:
+    if not titulo:
+        titulo = os.path.splitext(file.filename or "Documento")[0]
+    if categoria_id and categoria_id > 0:
         cat = db.query(Category).filter(Category.id == categoria_id).first()
         if not cat:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Categoría con id {categoria_id} no encontrada."
             )
+    else:
+        categoria_id = None
 
     content = await file.read()
     orig_name, stored_path, size_bytes, sha256_hash = save_upload_file(file, content)
+    unique_name = os.path.basename(stored_path)
+    ext = os.path.splitext(orig_name)[1].lower() or ".pdf"
 
-    # Si es un PDF, intentar extraer texto inmediatamente
+    # Si es un PDF, intentar extraer texto con PyMuPDF inmediatamente
     texto_extraido = None
     if orig_name.lower().endswith(".pdf"):
         try:
@@ -59,9 +66,11 @@ async def upload_document(
     document = Document(
         titulo=titulo.strip() or orig_name,
         descripcion=descripcion.strip() if descripcion else None,
-        nombre_archivo=orig_name,
+        nombre_original=orig_name,
+        nombre_interno=unique_name,
         ruta_archivo=stored_path,
-        tipo_archivo=file.content_type or "application/octet-stream",
+        extension=ext,
+        tipo_mime=file.content_type or "application/pdf",
         tamano=size_bytes,
         texto_extraido=texto_extraido,
         usuario_id=current_user.id,
@@ -78,19 +87,33 @@ def list_documents(
     skip: int = 0,
     limit: int = 100,
     categoria_id: Optional[int] = None,
+    q: Optional[str] = Query(None, description="Búsqueda por título o nombre"),
+    user_id: Optional[int] = Query(None, description="Filtrar por usuario (ADMINISTRADOR)"),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ) -> Any:
     """
-    Lista los documentos autorizados.
+    Lista los documentos autorizados con filtros por categoría, búsqueda por nombre y usuario.
     Un usuario estándar solo ve sus propios documentos. El ADMINISTRADOR ve todos.
     """
     query = db.query(Document)
     if current_user.rol != "ADMINISTRADOR":
         query = query.filter(Document.usuario_id == current_user.id)
+    elif user_id:
+        query = query.filter(Document.usuario_id == user_id)
 
-    if categoria_id:
+    if categoria_id and categoria_id > 0:
         query = query.filter(Document.categoria_id == categoria_id)
+
+    if q and q.strip():
+        term = f"%{q.strip()}%"
+        query = query.filter(
+            or_(
+                Document.titulo.ilike(term),
+                Document.nombre_original.ilike(term),
+                Document.descripcion.ilike(term)
+            )
+        )
 
     return query.order_by(Document.fecha_subida.desc()).offset(skip).limit(limit).all()
 
@@ -143,7 +166,7 @@ def delete_document(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Elimina el registro de un documento y su archivo físico del almacenamiento."""
+    """Elimina el registro de un documento y su archivo físico del almacenamiento permanente."""
     document = db.query(Document).filter(Document.id == document_id).first()
     if not document:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Documento no encontrado.")
@@ -153,7 +176,7 @@ def delete_document(
     db.delete(document)
     db.commit()
 
-    # Eliminar físicamente del servidor
+    # Eliminar físicamente del servidor solo después de confirmar borrado en BD
     delete_physical_file(file_path)
     return None
 
@@ -177,8 +200,8 @@ def download_document(
 
     return FileResponse(
         path=document.ruta_archivo,
-        filename=document.nombre_archivo,
-        media_type=document.tipo_archivo or "application/octet-stream"
+        filename=document.nombre_original,
+        media_type=document.tipo_mime or "application/pdf"
     )
 
 @router.post("/{document_id}/extract", response_model=DocumentExtractionResponse)
@@ -187,13 +210,13 @@ def extract_document_text(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ) -> Any:
-    """Extrae texto real de un documento PDF con PyMuPDF y lo almacena en la base de datos."""
+    """Extrae texto real de un documento PDF con PyMuPDF y lo almacena en PostgreSQL."""
     document = db.query(Document).filter(Document.id == document_id).first()
     if not document:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Documento no encontrado.")
     check_document_access(document, current_user)
 
-    if not document.nombre_archivo.lower().endswith(".pdf"):
+    if not document.nombre_original.lower().endswith(".pdf"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="La extracción de texto con PyMuPDF está disponible únicamente para documentos PDF."
@@ -213,4 +236,3 @@ def extract_document_text(
         requiere_ocr=extraction["requiere_ocr"],
         mensaje=extraction["mensaje"]
     )
-

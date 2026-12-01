@@ -56,10 +56,10 @@ export function SynthesisView({ documents, onSynthesize }: SynthesisViewProps) {
       <div className="max-w-6xl mx-auto space-y-5">
         <div className="border-b border-white/8 pb-4">
           <h2 className="text-[20px] font-semibold text-[#dae2fd] tracking-tight">
-            Cross-Document Narrative Synthesis
+            Síntesis Narrativa Multi-Documento con IA
           </h2>
           <p className="text-[13px] text-[#94a3b8] mt-1">
-            Select indexed documents to synthesize executive briefings, contractual liability comparisons, and discrepancy audits.
+            Selecciona documentos indexados para sintetizar informes ejecutivos, comparativas de términos contractuales y auditorías de discrepancias.
           </p>
         </div>
 
@@ -68,14 +68,14 @@ export function SynthesisView({ documents, onSynthesize }: SynthesisViewProps) {
           <div className="lg:col-span-5 space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-[12px] font-semibold text-[#dae2fd]">
-                Source Corpus ({selectedIds.size} selected)
+                Corpus Seleccionado ({selectedIds.size} documentos)
               </span>
               <button
                 type="button"
                 onClick={() => setSelectedIds(new Set(documents.map((d) => d.id)))}
                 className="text-[11px] text-[#c3c0ff] hover:underline"
               >
-                Select All
+                Seleccionar Todos
               </button>
             </div>
 
@@ -123,13 +123,13 @@ export function SynthesisView({ documents, onSynthesize }: SynthesisViewProps) {
               className="rounded-lg border border-white/8 bg-[#131b2e] p-4 space-y-3"
             >
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span className="text-[12px] font-semibold text-[#dae2fd]">Synthesis Directive</span>
+                <span className="text-[12px] font-semibold text-[#dae2fd]">Directiva de Síntesis</span>
                 <div className="flex items-center p-0.5 rounded bg-[#0b0f19] border border-white/8">
                   {(
                     [
-                      { id: "executive", label: "Executive Brief" },
-                      { id: "discrepancy", label: "Discrepancy Audit" },
-                      { id: "financial", label: "Financial Rollup" },
+                      { id: "executive", label: "Resumen Ejecutivo" },
+                      { id: "discrepancy", label: "Auditoría de Discrepancias" },
+                      { id: "financial", label: "Consolidado Financiero" },
                     ] as const
                   ).map((opt) => (
                     <button
@@ -152,7 +152,7 @@ export function SynthesisView({ documents, onSynthesize }: SynthesisViewProps) {
                 rows={2}
                 value={customPrompt}
                 onChange={(e) => setCustomPrompt(e.target.value)}
-                placeholder="Optional custom instruction (e.g., Compare liability caps and notice periods across all selected contracts)..."
+                placeholder="Instrucción personalizada opcional (ej. Comparar plazos de renovación y montos de los contratos seleccionados)..."
                 className="w-full p-2.5 rounded bg-[#0b0f19] border border-white/10 focus:border-[#4f46e5] focus:outline-none text-[12px] text-[#dae2fd] placeholder:text-[#64748b]"
               />
 
@@ -164,19 +164,19 @@ export function SynthesisView({ documents, onSynthesize }: SynthesisViewProps) {
 
               <div className="flex items-center justify-between">
                 <span className="text-[11px] text-[#64748b]">
-                  Grounded strictly in verified schema fields &amp; transcripts
+                  Respaldado en campos verificados y transcripciones OCR
                 </span>
                 <button
                   type="submit"
                   disabled={loading || selectedIds.size === 0}
-                  className="h-9 px-4 rounded bg-[#4f46e5] hover:bg-[#4338ca] disabled:opacity-50 text-white text-[12px] font-medium flex items-center gap-2"
+                  className="h-9 px-4 rounded bg-[#4f46e5] hover:bg-[#4338ca] disabled:opacity-50 text-white text-[12px] font-medium flex items-center gap-2 shadow-sm transition-colors"
                 >
                   {loading ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   ) : (
                     <Sparkles className="w-3.5 h-3.5" />
                   )}
-                  <span>{loading ? "Synthesizing..." : "Generate Synthesis"}</span>
+                  <span>{loading ? "Sintetizando con IA..." : "Generar Síntesis"}</span>
                 </button>
               </div>
             </form>

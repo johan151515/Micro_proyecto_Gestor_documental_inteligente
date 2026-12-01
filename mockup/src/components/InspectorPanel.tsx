@@ -10,8 +10,10 @@ import {
   Send,
   ShieldAlert,
   Sparkles,
+  Trash2,
   X,
 } from "lucide-react";
+import { documentsApi } from "../services/api";
 import { EnterpriseDocument, ExtractedField } from "../types/documind";
 import { DocumentSheetPreview } from "./DocumentSheetPreview";
 import { StatusIndicator } from "./StatusIndicator";
@@ -25,6 +27,7 @@ interface InspectorPanelProps {
   onApproveDocument: (docId: string) => void;
   onReExtractDocument: (doc: EnterpriseDocument) => Promise<void>;
   onAskQuestion: (doc: EnterpriseDocument, question: string) => Promise<void>;
+  onDeleteDocument?: (docId: string) => void;
   isExtracting: boolean;
 }
 
@@ -39,6 +42,7 @@ export function InspectorPanel({
   onApproveDocument,
   onReExtractDocument,
   onAskQuestion,
+  onDeleteDocument,
   isExtracting,
 }: InspectorPanelProps) {
   const [activeTab, setActiveTab] = useState<InspectorTab>("ocr");
@@ -61,9 +65,9 @@ export function InspectorPanel({
         className="h-full bg-[#0f172a] border-l border-white/8 flex items-center justify-center p-6 text-center shrink-0"
       >
         <div className="max-w-xs space-y-2">
-          <div className="text-[14px] font-semibold text-[#dae2fd]">No Document Selected</div>
+          <div className="text-[14px] font-semibold text-[#dae2fd]">Ningún Documento Seleccionado</div>
           <p className="text-[12px] text-[#94a3b8]">
-            Select any document row in the registry table to inspect OCR bounding boxes, schema keys, and AI synthesis.
+            Selecciona cualquier documento en la tabla para inspeccionar las cajas OCR, campos extraídos y la síntesis de inteligencia artificial.
           </p>
         </div>
       </aside>
@@ -205,17 +209,43 @@ export function InspectorPanel({
               ) : (
                 <RefreshCw className="w-3 h-3" />
               )}
-              <span>{isExtracting ? "Extracting..." : "Re-run AI"}</span>
+              <span>{isExtracting ? "Extrayendo..." : "Re-ejecutar IA"}</span>
             </button>
 
             {document.status !== "validated" && (
               <button
                 type="button"
                 onClick={() => onApproveDocument(document.id)}
-                className="h-7 px-2.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-medium flex items-center gap-1 transition-colors whitespace-nowrap"
+                className="h-7 px-2.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-medium flex items-center gap-1 transition-colors whitespace-nowrap shadow-xs"
               >
                 <Check className="w-3 h-3" />
-                <span>Approve</span>
+                <span>Aprobar</span>
+              </button>
+            )}
+
+            {document.id.startsWith("DOC-") && (
+              <button
+                type="button"
+                onClick={() => {
+                  const numId = Number(document.id.replace("DOC-", ""));
+                  if (numId) window.open(documentsApi.getDownloadUrl(numId), "_blank");
+                }}
+                className="h-7 px-2.5 rounded border border-white/12 text-[11px] font-medium text-sky-400 hover:text-white hover:bg-sky-500/15 flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                title="Descargar PDF original desde PostgreSQL"
+              >
+                <Download className="w-3 h-3" />
+                <span>Descargar</span>
+              </button>
+            )}
+
+            {onDeleteDocument && (
+              <button
+                type="button"
+                onClick={() => onDeleteDocument(document.id)}
+                className="h-7 w-7 rounded border border-rose-500/30 text-rose-400 hover:bg-rose-500/20 flex items-center justify-center transition-colors shrink-0"
+                title="Eliminar documento de forma permanente"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
               </button>
             )}
           </div>
@@ -226,9 +256,9 @@ export function InspectorPanel({
       <div className="px-4 border-b border-white/8 bg-[#0f172a] flex items-center gap-4 shrink-0">
         {(
           [
-            { id: "ocr", label: "OCR & Fields" },
-            { id: "json", label: "JSON Schema" },
-            { id: "synthesis", label: "AI Synthesis & Q&A" },
+            { id: "ocr", label: "Campos y OCR" },
+            { id: "json", label: "Esquema JSON" },
+            { id: "synthesis", label: "Síntesis IA y Preguntas" },
           ] as const
         ).map((tab) => {
           const active = activeTab === tab.id;
@@ -262,10 +292,10 @@ export function InspectorPanel({
             <div>
               <div className="flex items-center justify-between mb-2">
                 <h3 className="text-[12px] font-semibold text-[#dae2fd]">
-                  Extracted Schema Fields
+                  Campos Extraídos del Esquema
                 </h3>
                 <span className="text-[11px] font-mono tabular-nums text-[#64748b]">
-                  {document.fields.length} keys parsed
+                  {document.fields.length} claves procesadas
                 </span>
               </div>
 
@@ -296,7 +326,7 @@ export function InspectorPanel({
                         <div className="flex items-center gap-2 shrink-0">
                           {field.verifiedByHuman && (
                             <span className="text-[10px] font-mono text-[#34d399]">
-                              Verified
+                              Verificado
                             </span>
                           )}
                           <span
@@ -328,16 +358,16 @@ export function InspectorPanel({
                           <button
                             type="button"
                             onClick={() => handleSaveEdit(field)}
-                            className="h-7 px-2 rounded bg-[#4f46e5] text-white text-[11px] font-medium"
+                            className="h-7 px-2.5 rounded bg-[#4f46e5] hover:bg-[#4338ca] text-white text-[11px] font-medium"
                           >
-                            Verify
+                            Guardar
                           </button>
                           <button
                             type="button"
                             onClick={() => setEditingKey(null)}
-                            className="h-7 px-2 rounded border border-white/12 text-[#94a3b8] text-[11px]"
+                            className="h-7 px-2 rounded border border-white/12 text-[#94a3b8] hover:text-white text-[11px]"
                           >
-                            Cancel
+                            Cancelar
                           </button>
                         </div>
                       ) : (
@@ -352,7 +382,7 @@ export function InspectorPanel({
                               setEditingKey(field.key);
                               setDraftValue(field.value);
                             }}
-                            aria-label={`Edit ${field.label}`}
+                            aria-label={`Editar ${field.label}`}
                             className="p-1 rounded text-[#64748b] hover:text-white hover:bg-white/5 shrink-0"
                           >
                             <Edit3 className="w-3 h-3" />
@@ -371,24 +401,24 @@ export function InspectorPanel({
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <div className="text-[12px] text-[#94a3b8]">
-                Normalized payload matching <span className="text-[#dae2fd]">{document.schemaName}</span>
+                Payload normalizado para <span className="text-[#dae2fd]">{document.schemaName}</span>
               </div>
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={handleCopyJson}
-                  className="h-7 px-2.5 rounded border border-white/12 text-[11px] text-[#c7c4d8] hover:text-white hover:bg-white/5 flex items-center gap-1.5"
+                  className="h-7 px-2.5 rounded border border-white/12 text-[11px] text-[#c7c4d8] hover:text-white hover:bg-white/5 flex items-center gap-1.5 transition-colors"
                 >
                   {copiedJson ? <Check className="w-3 h-3 text-[#34d399]" /> : <Copy className="w-3 h-3" />}
-                  <span>{copiedJson ? "Copied" : "Copy"}</span>
+                  <span>{copiedJson ? "Copiado" : "Copiar"}</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleDownloadJson}
-                  className="h-7 px-2.5 rounded border border-white/12 text-[11px] text-[#c7c4d8] hover:text-white hover:bg-white/5 flex items-center gap-1.5"
+                  className="h-7 px-2.5 rounded border border-white/12 text-[11px] text-[#c7c4d8] hover:text-white hover:bg-white/5 flex items-center gap-1.5 transition-colors"
                 >
                   <Download className="w-3 h-3" />
-                  <span>Export</span>
+                  <span>Exportar</span>
                 </button>
               </div>
             </div>
@@ -405,7 +435,7 @@ export function InspectorPanel({
             <div className="p-3.5 rounded-lg bg-[#131b2e] border border-white/8 space-y-2">
               <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#dae2fd]">
                 <Sparkles className="w-3.5 h-3.5 text-[#c3c0ff]" />
-                <span>AI Narrative Synthesis</span>
+                <span>Síntesis Cognitiva con Inteligencia Artificial</span>
               </div>
               <p className="text-[13px] leading-relaxed text-[#c7c4d8]">{document.summary}</p>
             </div>
@@ -413,12 +443,12 @@ export function InspectorPanel({
             {/* Risk & Audit Flags */}
             <div className="space-y-2">
               <div className="text-[12px] font-semibold text-[#dae2fd]">
-                Audit &amp; Clause Flags ({document.riskFlags.length})
+                Banderas de Cumplimiento y Auditoría ({document.riskFlags.length})
               </div>
               {document.riskFlags.length === 0 ? (
                 <div className="p-3 rounded-lg bg-emerald-500/8 border border-emerald-500/20 text-[12px] text-[#34d399] flex items-center gap-2">
                   <Check className="w-4 h-4 shrink-0" />
-                  <span>No schema discrepancies or compliance risk flags detected.</span>
+                  <span>No se detectaron discrepancias ni banderas de riesgo normativo.</span>
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -454,7 +484,7 @@ export function InspectorPanel({
             {/* Grounded Reviewer Q&A */}
             <div className="pt-2 border-t border-white/8 space-y-2.5">
               <div className="text-[12px] font-semibold text-[#dae2fd]">
-                Ask Document Auditor
+                Consultar al Asistente IA sobre el Documento
               </div>
 
               <form onSubmit={handleAskSubmit} className="flex items-center gap-2">
@@ -462,16 +492,16 @@ export function InspectorPanel({
                   type="text"
                   value={questionInput}
                   onChange={(e) => setQuestionInput(e.target.value)}
-                  placeholder="Ask about liability caps, payment terms, dates..."
+                  placeholder="Pregunta sobre cláusulas, fechas, penalizaciones, montos..."
                   className="flex-1 h-8 px-2.5 rounded bg-[#0b0f19] border border-white/10 focus:border-[#4f46e5] focus:outline-none text-[12px] text-[#dae2fd] placeholder:text-[#64748b]"
                 />
                 <button
                   type="submit"
                   disabled={askingAi || !questionInput.trim()}
-                  className="h-8 px-3 rounded bg-[#4f46e5] hover:bg-[#4338ca] disabled:opacity-50 text-white text-[12px] font-medium flex items-center gap-1.5 shrink-0"
+                  className="h-8 px-3 rounded bg-[#4f46e5] hover:bg-[#4338ca] disabled:opacity-50 text-white text-[12px] font-medium flex items-center gap-1.5 shrink-0 transition-colors"
                 >
                   {askingAi ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-                  <span>Ask</span>
+                  <span>Preguntar</span>
                 </button>
               </form>
 

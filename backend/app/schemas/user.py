@@ -22,6 +22,7 @@ class UserResponse(UserBase):
     rol: str
     activo: bool
     fecha_creacion: datetime
+    fecha_actualizacion: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -38,4 +39,3 @@ class TokenPayload(BaseModel):
     sub: Optional[str] = None
     role: Optional[str] = None
     exp: Optional[int] = None
-

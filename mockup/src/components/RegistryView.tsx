@@ -123,29 +123,29 @@ export function RegistryView({
       {/* Compact 4-Column Summary Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 border-b border-white/8 bg-[#0b1326] shrink-0 divide-x divide-white/8">
         <div className="px-4 py-3">
-          <div className="text-[11px] font-medium text-[#64748b]">Documents Indexed</div>
+          <div className="text-[11px] font-medium text-[#64748b] uppercase tracking-wider">Documentos Indexados</div>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="text-[20px] font-semibold font-mono tabular-nums text-[#dae2fd]">
               {metrics.total}
             </span>
             <span className="text-[11px] font-mono tabular-nums text-[#34d399]">
-              {metrics.validated} verified
+              {metrics.validated} validados
             </span>
           </div>
         </div>
 
         <div className="px-4 py-3">
-          <div className="text-[11px] font-medium text-[#64748b]">Mean OCR Confidence</div>
+          <div className="text-[11px] font-medium text-[#64748b] uppercase tracking-wider">Confianza Media OCR</div>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="text-[20px] font-semibold font-mono tabular-nums text-[#dae2fd]">
               {metrics.avgConf.toFixed(1)}%
             </span>
-            <span className="text-[11px] text-[#94a3b8]">across schema fields</span>
+            <span className="text-[11px] text-[#94a3b8]">en campos extraídos</span>
           </div>
         </div>
 
         <div className="px-4 py-3">
-          <div className="text-[11px] font-medium text-[#64748b]">Audit Exceptions</div>
+          <div className="text-[11px] font-medium text-[#64748b] uppercase tracking-wider">Excepciones de Auditoría</div>
           <div className="mt-1 flex items-baseline gap-2">
             <span
               className={`text-[20px] font-semibold font-mono tabular-nums ${
@@ -154,17 +154,17 @@ export function RegistryView({
             >
               {metrics.exceptions}
             </span>
-            <span className="text-[11px] text-[#94a3b8]">requiring review</span>
+            <span className="text-[11px] text-[#94a3b8]">requieren revisión</span>
           </div>
         </div>
 
         <div className="px-4 py-3">
-          <div className="text-[11px] font-medium text-[#64748b]">Tokens Synthesized</div>
+          <div className="text-[11px] font-medium text-[#64748b] uppercase tracking-wider">Tokens Procesados</div>
           <div className="mt-1 flex items-baseline gap-2">
             <span className="text-[20px] font-semibold font-mono tabular-nums text-[#dae2fd]">
               {(metrics.totalTokens / 1000).toFixed(1)}k
             </span>
-            <span className="text-[11px] text-[#94a3b8]">parsed corpus</span>
+            <span className="text-[11px] text-[#94a3b8]">corpus analizado</span>
           </div>
         </div>
       </div>
@@ -178,14 +178,14 @@ export function RegistryView({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Filter by title, hash, ID, or owner..."
+              placeholder="Buscar por título, ID, hash o titular..."
               className="h-8 w-64 pl-8 pr-7 rounded bg-[#0b0f19] border border-white/10 focus:border-[#4f46e5] focus:outline-none text-[12px] text-[#dae2fd] placeholder:text-[#64748b]"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery("")}
-                aria-label="Clear filter"
+                aria-label="Limpiar filtro"
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-[#64748b] hover:text-white"
               >
                 <X className="w-3 h-3" />
@@ -197,10 +197,10 @@ export function RegistryView({
           <div className="flex items-center p-0.5 rounded bg-[#0b0f19] border border-white/8">
             {(
               [
-                { id: "all", label: "All" },
-                { id: "validated", label: "Validated" },
-                { id: "warning", label: "Review" },
-                { id: "failed", label: "Failed" },
+                { id: "all", label: "Todos" },
+                { id: "validated", label: "Validados" },
+                { id: "warning", label: "Revisión" },
+                { id: "failed", label: "Fallidos" },
               ] as const
             ).map((opt) => (
               <button
@@ -221,10 +221,10 @@ export function RegistryView({
           <select
             value={schemaFilter}
             onChange={(e) => setSchemaFilter(e.target.value)}
-            aria-label="Filter by schema template"
+            aria-label="Filtrar por plantilla de esquema"
             className="h-8 px-2.5 rounded bg-[#0b0f19] border border-white/10 text-[12px] text-[#c7c4d8] focus:border-[#4f46e5] focus:outline-none"
           >
-            <option value="all">All Schemas</option>
+            <option value="all">Todos los Esquemas</option>
             {schemas.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
@@ -241,20 +241,20 @@ export function RegistryView({
                 onBulkApprove(Array.from(checkedIds));
                 setCheckedIds(new Set());
               }}
-              className="h-8 px-2.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[12px] font-medium flex items-center gap-1.5 whitespace-nowrap"
+              className="h-8 px-2.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[12px] font-medium flex items-center gap-1.5 whitespace-nowrap shadow-xs"
             >
               <Check className="w-3.5 h-3.5" />
-              <span>Approve ({checkedIds.size})</span>
+              <span>Aprobar ({checkedIds.size})</span>
             </button>
           )}
 
           <button
             type="button"
             onClick={handleExportCsv}
-            className="h-8 px-2.5 rounded border border-white/12 text-[#94a3b8] hover:text-white hover:bg-white/5 text-[12px] font-medium flex items-center gap-1.5 whitespace-nowrap"
+            className="h-8 px-2.5 rounded border border-white/12 text-[#94a3b8] hover:text-white hover:bg-white/5 text-[12px] font-medium flex items-center gap-1.5 whitespace-nowrap transition-colors"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>Export CSV</span>
+            <span>Exportar CSV</span>
           </button>
         </div>
       </div>
@@ -264,10 +264,10 @@ export function RegistryView({
         {filteredDocs.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center p-8 text-center">
             <div className="text-[14px] font-semibold text-[#dae2fd]">
-              No matching documents in registry
+              No se encontraron documentos en el registro
             </div>
             <p className="mt-1 text-[12px] text-[#94a3b8] max-w-sm">
-              Adjust your search terms or status filter, or ingest a new document into the extraction pipeline.
+              Ajusta los términos de búsqueda o filtros, o sube un nuevo documento para su procesamiento OCR.
             </p>
             <div className="mt-4 flex items-center gap-2">
               <button
@@ -279,7 +279,7 @@ export function RegistryView({
                 }}
                 className="h-8 px-3 rounded border border-white/12 text-[12px] text-[#c7c4d8] hover:text-white hover:bg-white/5"
               >
-                Reset Filters
+                Restablecer Filtros
               </button>
               <button
                 type="button"
@@ -287,7 +287,7 @@ export function RegistryView({
                 className="h-8 px-3 rounded bg-[#4f46e5] hover:bg-[#4338ca] text-white text-[12px] font-medium flex items-center gap-1.5"
               >
                 <FilePlus2 className="w-3.5 h-3.5" />
-                <span>Ingest Document</span>
+                <span>Ingestar Documento</span>
               </button>
             </div>
           </div>
@@ -300,7 +300,7 @@ export function RegistryView({
                     type="checkbox"
                     checked={checkedIds.size === filteredDocs.length && filteredDocs.length > 0}
                     onChange={toggleCheckAll}
-                    aria-label="Select all documents"
+                    aria-label="Seleccionar todos los documentos"
                     className="w-3.5 h-3.5 rounded-xs accent-[#4f46e5] cursor-pointer"
                   />
                 </th>
@@ -310,19 +310,19 @@ export function RegistryView({
                     onClick={() => toggleSort("title")}
                     className="inline-flex items-center gap-1 hover:text-[#dae2fd]"
                   >
-                    <span>Document</span>
+                    <span>Documento</span>
                     <ArrowUpDown className="w-3 h-3" />
                   </button>
                 </th>
-                <th className="px-3 font-medium hidden xl:table-cell">Schema</th>
-                <th className="px-3 font-medium">Status</th>
+                <th className="px-3 font-medium hidden xl:table-cell">Esquema / Categoría</th>
+                <th className="px-3 font-medium">Estado</th>
                 <th className="px-3 font-medium text-right">
                   <button
                     type="button"
                     onClick={() => toggleSort("confidence")}
                     className="inline-flex items-center gap-1 hover:text-[#dae2fd]"
                   >
-                    <span>OCR Conf</span>
+                    <span>Precisión OCR</span>
                     <ArrowUpDown className="w-3 h-3" />
                   </button>
                 </th>
@@ -332,18 +332,18 @@ export function RegistryView({
                     onClick={() => toggleSort("pages")}
                     className="inline-flex items-center gap-1 hover:text-[#dae2fd]"
                   >
-                    <span>Pages</span>
+                    <span>Págs.</span>
                     <ArrowUpDown className="w-3 h-3" />
                   </button>
                 </th>
-                <th className="px-3 font-medium hidden lg:table-cell">Hash</th>
+                <th className="px-3 font-medium hidden lg:table-cell">Hash SHA256</th>
                 <th className="px-3 font-medium text-right hidden sm:table-cell">
                   <button
                     type="button"
                     onClick={() => toggleSort("ingestedAt")}
                     className="inline-flex items-center gap-1 hover:text-[#dae2fd]"
                   >
-                    <span>Ingested</span>
+                    <span>Fecha Ingesta</span>
                     <ArrowUpDown className="w-3 h-3" />
                   </button>
                 </th>
