@@ -48,6 +48,26 @@ def test_summary_generation_success(client, normal_token, db_session):
     assert "resumen" in data
     assert len(data["resumen"]) > 20
     assert data["estado"] == "completado"
+    assert data["structured_summary"]["language"] == "es"
+    assert len(data["structured_summary"]["key_points"]) >= 1
+
+    # Verificar que fallos del proveedor LLM propagan HTTP 502 (SRS RNF-DIS-02)
+    from app.routers import ai as ai_router
+    from app.services.ai_service import ExternalAIProviderError
+
+    async def _fail_provider(*args, **kwargs):
+        raise ExternalAIProviderError("Fallo simulado 502 del proveedor LLM")
+
+    monkeypatch = __import__("pytest").MonkeyPatch()
+    monkeypatch.setattr(ai_router, "generate_document_summary", _fail_provider)
+    try:
+        fail_resp = client.post(
+            f"/api/ai/documents/{doc_id}/summarize",
+            headers={"Authorization": f"Bearer {normal_token}"}
+        )
+        assert fail_resp.status_code == 502
+    finally:
+        monkeypatch.undo()
 
     # Consultar historial de resúmenes
     hist_resp = client.get(
@@ -57,9 +77,15 @@ def test_summary_generation_success(client, normal_token, db_session):
     assert hist_resp.status_code == 200
     assert len(hist_resp.json()) >= 1
 
-def test_legacy_compatibility_endpoints(client):
+def test_legacy_compatibility_endpoints(client, normal_token):
+    # Sin token debe ser rechazado (401)
+    unauth = client.post("/api/documents/extract", json={"title": "Test"})
+    assert unauth.status_code == 401
+
+    headers = {"Authorization": f"Bearer {normal_token}"}
+
     # /api/documents/extract
-    ext_resp = client.post("/api/documents/extract", json={
+    ext_resp = client.post("/api/documents/extract", headers=headers, json={
         "title": "Documento Test",
         "schemaName": "Vendor Invoice",
         "schemaFields": [{"key": "total", "label": "Monto Total", "type": "currency"}]
@@ -69,7 +95,7 @@ def test_legacy_compatibility_endpoints(client):
     assert ext_resp.json()["overallConfidence"] > 90
 
     # /api/documents/synthesize
-    syn_resp = client.post("/api/documents/synthesize", json={
+    syn_resp = client.post("/api/documents/synthesize", headers=headers, json={
         "documents": [{"title": "Doc A", "id": "1"}],
         "mode": "executive"
     })
@@ -77,7 +103,7 @@ def test_legacy_compatibility_endpoints(client):
     assert "headline" in syn_resp.json()
 
     # /api/documents/ask
-    ask_resp = client.post("/api/documents/ask", json={
+    ask_resp = client.post("/api/documents/ask", headers=headers, json={
         "document": {"title": "Doc A"},
         "question": "¿Cual es el valor?"
     })

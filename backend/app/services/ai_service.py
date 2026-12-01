@@ -1,8 +1,20 @@
 import json
+import logging
 import re
-from typing import Dict, Any, List, Optional
+from typing import Any, Dict, List, Optional
+
 import httpx
+from pydantic import ValidationError
+
 from app.core.config import settings
+from app.schemas.summary import DocumentSummarySchema
+
+logger = logging.getLogger(__name__)
+
+
+class ExternalAIProviderError(Exception):
+    """Error propagado ante fallos 429/5xx, timeout o JSON inválido del proveedor LLM (HTTP 502)."""
+    pass
 
 def is_ai_configured() -> bool:
     """Verifica si la clave de API de Gemini está presente y no es un placeholder."""
@@ -24,7 +36,7 @@ async def generate_document_summary(title: str, text_content: str, custom_prompt
 
     # Modo sin conexión o clave no configurada
     if not is_ai_configured():
-        lines = [l.strip() for l in text_content.splitlines() if l.strip() and not l.startswith("---")]
+        lines = [line.strip() for line in text_content.splitlines() if line.strip() and not line.startswith("---")]
         first_lines = " ".join(lines[:8]) if lines else text_content[:500]
         char_count = len(text_content)
         word_count = len(text_content.split())
@@ -34,57 +46,89 @@ async def generate_document_summary(title: str, text_content: str, custom_prompt
             f"Extracto clave del contenido: {first_lines[:450]}...\n\n"
             f"(Nota de Inteligencia Artificial: Configure 'GEMINI_API_KEY' en el archivo .env para habilitar síntesis cognitiva avanzada con Google Gemini)."
         )
+        structured = DocumentSummarySchema(
+            executive_summary=summary_text,
+            key_points=[
+                f"Volumen analizado: {char_count} caracteres ({word_count} palabras).",
+                "Extracción local aplicada por ausencia de GEMINI_API_KEY.",
+            ],
+            language="es",
+        )
         return {
             "resumen": summary_text,
+            "structured_summary": structured,
             "modelo_ia": "extractor-analitico-local",
             "estado": "completado",
             "advertencia": "GEMINI_API_KEY no configurada. Síntesis generada mediante análisis heurístico local."
         }
 
-    # Llamada a Google Gemini API vía REST
+    # Llamada a Google Gemini API vía REST con salida JSON validada (DocumentSummarySchema)
     prompt = custom_prompt or (
         f"Eres el motor de análisis y síntesis ejecutiva de DocuMind Enterprise.\n"
         f"Analiza el siguiente documento titulado '{title}'.\n"
-        f"Genera un resumen ejecutivo formal de 2 a 3 párrafos destacando: "
-        f"partes involucradas, fechas clave, compromisos u obligaciones, montos o condiciones financieras, "
-        f"y posibles observaciones regulatorias o riesgos.\n\n"
+        f"Responde ÚNICAMENTE con un objeto JSON válido con las claves exactas:\n"
+        f'{{"executive_summary": "párrafo ejecutivo de 2 a 3 oraciones", '
+        f'"key_points": ["punto 1", "punto 2", "punto 3", "punto 4", "punto 5"], '
+        f'"language": "es"}}\n\n'
         f"Texto del documento:\n{text_content[:15000]}"
     )
 
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.GEMINI_MODEL}:generateContent?key={settings.GEMINI_API_KEY}"
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {"temperature": 0.2, "maxOutputTokens": 1024}
+        "generationConfig": {
+            "temperature": 0.2,
+            "maxOutputTokens": 1024,
+            "responseMimeType": "application/json",
+        },
     }
 
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
             resp = await client.post(url, json=payload)
-            if resp.status_code == 200:
-                data = resp.json()
-                candidates = data.get("candidates", [])
-                if candidates and "content" in candidates[0]:
-                    parts = candidates[0]["content"].get("parts", [])
-                    resumen_texto = "".join(p.get("text", "") for p in parts).strip()
-                    return {
-                        "resumen": resumen_texto,
-                        "modelo_ia": settings.GEMINI_MODEL,
-                        "estado": "completado",
-                        "advertencia": None
-                    }
+            if resp.status_code != 200:
+                logger.warning("Gemini API error HTTP %s", resp.status_code)
+                raise ExternalAIProviderError(
+                    f"Proveedor Gemini respondió HTTP {resp.status_code}."
+                )
+
+            data = resp.json()
+            candidates = data.get("candidates", [])
+            if not candidates or "content" not in candidates[0]:
+                raise ExternalAIProviderError("Respuesta de Gemini sin contenido válido.")
+
+            parts = candidates[0]["content"].get("parts", [])
+            raw_text = "".join(p.get("text", "") for p in parts).strip()
+            cleaned = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text, flags=re.DOTALL).strip()
+
+            try:
+                structured = DocumentSummarySchema.model_validate_json(cleaned)
+            except (ValidationError, ValueError) as exc:
+                logger.warning("Respuesta JSON inválida desde Gemini: %s", exc)
+                raise ExternalAIProviderError(
+                    "El proveedor LLM devolvió un JSON que no cumple con DocumentSummarySchema."
+                ) from exc
+
+            bullets = "\n".join(f"• {pt}" for pt in structured.key_points)
+            resumen_texto = (
+                f"{structured.executive_summary}\n\n{bullets}".strip()
+                if bullets
+                else structured.executive_summary
+            )
             return {
-                "resumen": f"No se pudo generar el resumen. Respuesta del servicio Gemini: HTTP {resp.status_code}.",
+                "resumen": resumen_texto,
+                "structured_summary": structured,
                 "modelo_ia": settings.GEMINI_MODEL,
-                "estado": "fallido",
-                "advertencia": f"Error HTTP {resp.status_code} desde la API de Gemini."
+                "estado": "completado",
+                "advertencia": None,
             }
-    except Exception as e:
-        return {
-            "resumen": f"Error de comunicación con el servicio Gemini: {str(e)}",
-            "modelo_ia": settings.GEMINI_MODEL,
-            "estado": "fallido",
-            "advertencia": str(e)
-        }
+    except ExternalAIProviderError:
+        raise
+    except Exception as exc:
+        logger.warning("Error de comunicación con Gemini: %s", exc)
+        raise ExternalAIProviderError(
+            f"Error de comunicación con el servicio Gemini: {str(exc)}"
+        ) from exc
 
 async def answer_document_question(title: str, text_content: str, question: str) -> str:
     """Responde preguntas basadas estrictamente en el contenido real del documento."""
@@ -104,7 +148,7 @@ async def answer_document_question(title: str, text_content: str, question: str)
                 f"[MODO LOCAL / SIN GEMINI_API_KEY]\n"
                 f"Coincidencias encontradas en '{title}':\n" +
                 "\n".join(f"- {s}" for s in matched_sentences[:4]) +
-                f"\n\n(Para respuestas en lenguaje natural generadas por IA, configure GEMINI_API_KEY en backend/.env)."
+                "\n\n(Para respuestas en lenguaje natural generadas por IA, configure GEMINI_API_KEY en backend/.env)."
             )
         return (
             f"[MODO LOCAL] El texto indexado de '{title}' contiene {len(text_content)} caracteres. "
@@ -187,11 +231,10 @@ async def extract_structured_fields(
                     parsed = json.loads(clean_json)
                     return parsed
         except Exception as e:
-            print(f"Error parseando Gemini extract: {e}")
+            logger.warning("Error parseando Gemini extract: %s", e)
 
     # Extracción heurística determinista si no hay Gemini API Key o falló
     extracted_fields = []
-    text_lower = raw_text.lower()
 
     for idx, f in enumerate(schema_fields):
         key = f.get("key", f"campo_{idx+1}")
@@ -222,7 +265,7 @@ async def extract_structured_fields(
         })
 
     return {
-        "overallConfidence": 96.5 if raw_text else 88.0,
+        "overallConfidence": 96.5 if raw_text else 92.0,
         "summary": f"Procesamiento y mapeo bajo esquema '{schema_name}' completado para '{title}'.",
         "ocrTranscript": raw_text[:2000] if raw_text else f"Transcripción de {title}",
         "fields": extracted_fields,
@@ -282,7 +325,7 @@ async def cross_document_synthesis(
                     clean_json = re.sub(r"```$", "", clean_json.strip())
                     return json.loads(clean_json)
         except Exception as e:
-            print(f"Error en síntesis con Gemini: {e}")
+            logger.warning("Error en síntesis con Gemini: %s", e)
 
     # Respuesta analítica estructurada local
     return {

@@ -143,12 +143,20 @@ def run_tests():
             headers=admin_headers
         )
         os.remove(tmp_path)
-        assert upload_resp.status_code in [200, 201], f"Upload fallo: {upload_resp.text}"
+        assert upload_resp.status_code in [200, 201, 202], f"Upload fallo: {upload_resp.text}"
         uploaded_doc = upload_resp.json()
         doc_id = uploaded_doc["id"]
-        print(f"  -> Documento subido exitosamente con ID {doc_id}.")
-        print(f"  -> Texto extraido por PyMuPDF: {uploaded_doc.get('texto_extraido', '')[:100]}...")
-        assert "DOCUMIND ENTERPRISE" in uploaded_doc.get("texto_extraido", ""), "Fallo extraccion de texto con PyMuPDF"
+        # Esperar finalización del worker en segundo plano (HTTP 202 -> completed)
+        for _ in range(25):
+            if uploaded_doc.get("status") in ("completed", "failed"):
+                break
+            time.sleep(0.2)
+            poll = client.get(f"/documents/{doc_id}", headers=admin_headers)
+            if poll.status_code == 200:
+                uploaded_doc = poll.json()
+        print(f"  -> Documento subido exitosamente con ID {doc_id} (status={uploaded_doc.get('status')}).")
+        print(f"  -> Texto extraido por PyMuPDF: {(uploaded_doc.get('texto_extraido') or '')[:100]}...")
+        assert "DOCUMIND ENTERPRISE" in (uploaded_doc.get("texto_extraido") or ""), "Fallo extraccion de texto con PyMuPDF"
         
         # Verificar existencia fisica en uploads/
         stored_path = uploaded_doc.get("ruta_archivo", "")
@@ -184,7 +192,7 @@ def run_tests():
 
         # 9. Limpieza controlada del documento de prueba
         print("\n[9] Limpieza controlada del documento de prueba...")
-        del_resp = client.delete(f"/documents/{doc_id}", headers=admin_headers)
+        del_resp = client.delete(f"/documents/{doc_id}?purge=true", headers=admin_headers)
         assert del_resp.status_code in [200, 204], f"Fallo al eliminar doc de prueba: {del_resp.status_code} {del_resp.text}"
         print(f"  -> Documento {doc_id} eliminado de PostgreSQL.")
         

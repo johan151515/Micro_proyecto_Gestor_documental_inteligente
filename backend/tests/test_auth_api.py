@@ -51,3 +51,27 @@ def test_unauthenticated_access_denied(client):
     response = client.get("/api/auth/me")
     assert response.status_code == 401
 
+def test_public_register_blocks_admin_escalation(client):
+    response = client.post("/api/auth/register", json={
+        "nombre": "Atacante",
+        "correo": "atacante@documind.enterprise",
+        "password": "PasswordValido123!",
+        "rol": "ADMINISTRADOR"
+    })
+    assert response.status_code == 201
+    assert response.json()["rol"] == "USUARIO"
+
+def test_audit_logs_and_health_ready(client, admin_token, normal_token):
+    ready = client.get("/api/health/ready")
+    assert ready.status_code == 200
+    assert ready.json()["database"] is True
+
+    # Usuario normal no puede consultar bitácora de auditoría
+    denied = client.get("/api/audit/logs", headers={"Authorization": f"Bearer {normal_token}"})
+    assert denied.status_code == 403
+
+    # Admin sí puede consultar bitácora
+    allowed = client.get("/api/audit/logs", headers={"Authorization": f"Bearer {admin_token}"})
+    assert allowed.status_code == 200
+    assert isinstance(allowed.json(), list)
+

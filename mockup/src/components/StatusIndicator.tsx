@@ -30,7 +30,7 @@ const STATUS_CONFIG: Record<
     spin: true,
   },
   warning: {
-    label: "Baja Confianza",
+    label: "Sin Texto / Revisar",
     shortLabel: "Revisar",
     classes: "bg-amber-500/12 text-[#fbbf24] border-amber-500/25",
     Icon: AlertTriangle,
@@ -49,9 +49,9 @@ export function StatusIndicator({ status, compact = false }: StatusIndicatorProp
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-medium rounded border whitespace-nowrap shrink-0 ${cfg.classes}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-[12.5px] font-medium rounded-md border whitespace-nowrap shrink-0 ${cfg.classes}`}
     >
-      <Icon className={`w-3 h-3 shrink-0 ${cfg.spin ? "animate-spin" : ""}`} />
+      <Icon className={`w-4 h-4 shrink-0 ${cfg.spin ? "animate-spin" : ""}`} />
       <span>{compact ? cfg.shortLabel : cfg.label}</span>
     </span>
   );

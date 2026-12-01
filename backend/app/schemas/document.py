@@ -1,7 +1,10 @@
 from datetime import datetime
-from typing import Optional, List, Any
+from typing import Optional
+
 from pydantic import BaseModel, ConfigDict
+
 from app.schemas.category import CategoryResponse
+
 
 class DocumentBase(BaseModel):
     titulo: str
@@ -35,6 +38,9 @@ class DocumentResponse(BaseModel):
     fecha_actualizacion: Optional[datetime] = None
     categoria: Optional[CategoryResponse] = None
     metadatos_ocr: Optional[str] = None
+    status: str = "completed"
+    processing_error: Optional[str] = None
+    is_deleted: bool = False
 
     model_config = ConfigDict(from_attributes=True)
 

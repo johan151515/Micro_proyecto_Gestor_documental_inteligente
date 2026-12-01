@@ -24,9 +24,12 @@
 @layer base {
   html, body {
     font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
     background-color: #0b0f19;
     color: #dae2fd;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
   }
 }
 
@@ -36,8 +39,8 @@
 
 /* Precision enterprise scrollbars */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
@@ -45,10 +48,10 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(145, 143, 161, 0.22);
-  border-radius: 3px;
+  background: rgba(145, 143, 161, 0.25);
+  border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(145, 143, 161, 0.4);
+  background: rgba(145, 143, 161, 0.45);
 }

@@ -1,18 +1,17 @@
 export type DocumentStatus = "validated" | "processing" | "warning" | "failed";
 
-export type DocumentFolder =
-  | "all"
-  | "Legal Contracts"
-  | "Financial Statements"
-  | "Vendor Invoices"
-  | "Compliance Filings";
+export type DocumentFolder = string;
 
 export type WorkspaceView =
+  | "dashboard"
   | "registry"
+  | "categories"
   | "pipelines"
   | "schemas"
   | "audit"
-  | "synthesis";
+  | "synthesis"
+  | "profile"
+  | "admin";
 
 export interface BoundingBox {
   x: number; // percentage 0-100
@@ -51,9 +50,19 @@ export interface DocumentSectionBlock {
 
 export interface EnterpriseDocument {
   id: string;
+  backendId?: number;
   title: string;
+  description?: string;
   fileName: string;
-  folder: Exclude<DocumentFolder, "all">;
+  folder: string;
+  categoriaId?: number | null;
+  categoriaNombre?: string;
+  extension?: string;
+  mimeType?: string;
+  sizeBytes?: number;
+  usuarioId?: number;
+  fechaSubida?: string;
+  hasExtractableText?: boolean;
   schemaId: string;
   schemaName: string;
   status: DocumentStatus;
@@ -87,7 +96,7 @@ export interface SchemaFieldDef {
 export interface SchemaTemplate {
   id: string;
   name: string;
-  folder: Exclude<DocumentFolder, "all">;
+  folder: string;
   version: string;
   confidenceThreshold: number;
   documentCount: number;

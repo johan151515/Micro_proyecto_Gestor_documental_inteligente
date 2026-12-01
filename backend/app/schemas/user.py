@@ -1,19 +1,21 @@
 from datetime import datetime
 from typing import Optional
-from pydantic import BaseModel, EmailStr, ConfigDict
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
 
 class UserBase(BaseModel):
-    nombre: str
+    nombre: str = Field(..., min_length=2, max_length=150)
     correo: EmailStr
 
 class UserCreate(UserBase):
-    password: str
+    password: str = Field(..., min_length=8, max_length=128)
     rol: Optional[str] = "USUARIO"
 
 class UserUpdate(BaseModel):
-    nombre: Optional[str] = None
+    nombre: Optional[str] = Field(None, min_length=2, max_length=150)
     correo: Optional[EmailStr] = None
-    password: Optional[str] = None
+    password: Optional[str] = Field(None, min_length=8, max_length=128)
     rol: Optional[str] = None
     activo: Optional[bool] = None
 

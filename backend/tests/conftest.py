@@ -1,5 +1,7 @@
 import os
+import shutil
 import sys
+import tempfile
 
 os.environ["TESTING"] = "True"
 
@@ -11,6 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import sessionmaker
 
+from app.core.config import settings
 from app.database.base import Base
 from app.database.connection import get_db, engine
 from app.main import app
@@ -20,6 +23,18 @@ from app.models.document import Document
 from app.core.security import get_password_hash, create_access_token
 
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+@pytest.fixture(autouse=True)
+def isolated_upload_dir():
+    """Aísla las subidas de pytest en un directorio temporal sin contaminar backend/uploads/."""
+    prev_dir = settings.UPLOAD_DIR
+    tmp_dir = tempfile.mkdtemp(prefix="documind_test_uploads_")
+    settings.UPLOAD_DIR = tmp_dir
+    try:
+        yield tmp_dir
+    finally:
+        settings.UPLOAD_DIR = prev_dir
+        shutil.rmtree(tmp_dir, ignore_errors=True)
 
 @pytest.fixture(autouse=True)
 def clean_db():

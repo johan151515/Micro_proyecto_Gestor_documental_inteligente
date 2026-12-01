@@ -5,69 +5,99 @@ import {
   Copy,
   Download,
   Edit3,
+  FileText,
   Loader2,
   RefreshCw,
   Send,
-  ShieldAlert,
   Sparkles,
   Trash2,
   X,
 } from "lucide-react";
-import { documentsApi } from "../services/api";
-import { EnterpriseDocument, ExtractedField } from "../types/documind";
-import { DocumentSheetPreview } from "./DocumentSheetPreview";
+import { aiApi, ApiCategory, ApiSummary } from "../services/api";
+import { EnterpriseDocument } from "../types/documind";
+import { formatBytes, formatDateTime } from "../utils/formatters";
 import { StatusIndicator } from "./StatusIndicator";
 
 interface InspectorPanelProps {
   document: EnterpriseDocument | null;
+  categories: ApiCategory[];
   width: number;
   onResizeWidth: (newWidth: number) => void;
   onClose: () => void;
-  onUpdateField: (docId: string, fieldKey: string, newValue: string) => void;
-  onApproveDocument: (docId: string) => void;
-  onReExtractDocument: (doc: EnterpriseDocument) => Promise<void>;
+  onUpdateDocumentMeta: (
+    docId: string,
+    payload: { titulo: string; descripcion: string; categoria_id: number | null }
+  ) => Promise<void>;
+  onRefreshDocumentText: (doc: EnterpriseDocument) => Promise<void>;
+  onDownloadDocument: (doc: EnterpriseDocument) => Promise<void>;
   onAskQuestion: (doc: EnterpriseDocument, question: string) => Promise<void>;
-  onDeleteDocument?: (docId: string) => void;
+  onRequestDeleteDocument: (doc: EnterpriseDocument) => void;
+  onNotify: (type: "success" | "error", msg: string) => void;
+  onSummaryGenerated?: () => void;
   isExtracting: boolean;
 }
 
-type InspectorTab = "ocr" | "json" | "synthesis";
+type InspectorTab = "detail" | "ai" | "json";
 
 export function InspectorPanel({
   document,
+  categories,
   width,
   onResizeWidth,
   onClose,
-  onUpdateField,
-  onApproveDocument,
-  onReExtractDocument,
+  onUpdateDocumentMeta,
+  onRefreshDocumentText,
+  onDownloadDocument,
   onAskQuestion,
-  onDeleteDocument,
+  onRequestDeleteDocument,
+  onNotify,
+  onSummaryGenerated,
   isExtracting,
 }: InspectorPanelProps) {
-  const [activeTab, setActiveTab] = useState<InspectorTab>("ocr");
-  const [selectedFieldKey, setSelectedFieldKey] = useState<string | null>(null);
-  const [editingKey, setEditingKey] = useState<string | null>(null);
-  const [draftValue, setDraftValue] = useState<string>("");
+  const [activeTab, setActiveTab] = useState<InspectorTab>("detail");
   const [copiedJson, setCopiedJson] = useState(false);
+
+  const [editingMeta, setEditingMeta] = useState(false);
+  const [draftTitle, setDraftTitle] = useState("");
+  const [draftDesc, setDraftDesc] = useState("");
+  const [draftCatId, setDraftCatId] = useState<string>("");
+  const [savingMeta, setSavingMeta] = useState(false);
+
+  const [summaries, setSummaries] = useState<ApiSummary[]>([]);
+  const [loadingSummaries, setLoadingSummaries] = useState(false);
+  const [generatingSummary, setGeneratingSummary] = useState(false);
+  const [customPrompt, setCustomPrompt] = useState("");
+
   const [questionInput, setQuestionInput] = useState("");
   const [askingAi, setAskingAi] = useState(false);
+  const [qaError, setQaError] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
-    setSelectedFieldKey(document?.fields[0]?.key ?? null);
-    setEditingKey(null);
-  }, [document?.id]);
+    setEditingMeta(false);
+    setQaError(null);
+    if (!document?.backendId) {
+      setSummaries([]);
+      return;
+    }
+    setLoadingSummaries(true);
+    aiApi
+      .getSummaries(document.backendId)
+      .then((list) => setSummaries(list))
+      .catch(() => setSummaries([]))
+      .finally(() => setLoadingSummaries(false));
+  }, [document?.backendId, document?.id]);
 
   if (!document) {
     return (
       <aside
         style={{ width }}
-        className="h-full bg-[#0f172a] border-l border-white/8 flex items-center justify-center p-6 text-center shrink-0"
+        className="hidden lg:flex h-full bg-[#0f172a] border-l border-white/8 items-center justify-center p-6 text-center shrink-0"
       >
-        <div className="max-w-xs space-y-2">
-          <div className="text-[14px] font-semibold text-[#dae2fd]">Ningún Documento Seleccionado</div>
-          <p className="text-[12px] text-[#94a3b8]">
-            Selecciona cualquier documento en la tabla para inspeccionar las cajas OCR, campos extraídos y la síntesis de inteligencia artificial.
+        <div className="max-w-xs space-y-2.5">
+          <div className="text-[16px] font-semibold text-[#dae2fd]">Ningún Documento Seleccionado</div>
+          <p className="text-[13.5px] text-[#94a3b8] leading-relaxed">
+            Selecciona cualquier documento de la lista para ver sus metadatos, texto extraído con PyMuPDF, descargar el PDF o consultar a Gemini AI.
           </p>
         </div>
       </aside>
@@ -78,39 +108,97 @@ export function InspectorPanel({
     e.preventDefault();
     const startX = e.clientX;
     const startWidth = width;
-
     const onMove = (moveEvent: MouseEvent) => {
       const delta = startX - moveEvent.clientX;
-      const clamped = Math.min(640, Math.max(380, startWidth + delta));
-      onResizeWidth(clamped);
+      onResizeWidth(Math.min(680, Math.max(380, startWidth + delta)));
     };
-
     const onUp = () => {
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
     };
-
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mouseup", onUp);
   };
 
+  const startEditMeta = () => {
+    setDraftTitle(document.title);
+    setDraftDesc(document.description || "");
+    setDraftCatId(document.categoriaId ? String(document.categoriaId) : "");
+    setEditingMeta(true);
+  };
+
+  const handleSaveMeta = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!draftTitle.trim() || savingMeta) return;
+    setSavingMeta(true);
+    try {
+      await onUpdateDocumentMeta(document.id, {
+        titulo: draftTitle.trim(),
+        descripcion: draftDesc.trim(),
+        categoria_id: draftCatId ? Number(draftCatId) : null,
+      });
+      setEditingMeta(false);
+    } finally {
+      setSavingMeta(false);
+    }
+  };
+
+  const handleGenerateSummary = async () => {
+    if (!document.backendId || generatingSummary) return;
+    setGeneratingSummary(true);
+    try {
+      const created = await aiApi.summarize(document.backendId, customPrompt || undefined);
+      setSummaries((prev) => [created, ...prev]);
+      setCustomPrompt("");
+      onSummaryGenerated?.();
+      onNotify("success", `Resumen guardado en PostgreSQL (${created.modelo_ia}).`);
+    } catch (err: unknown) {
+      onNotify(
+        "error",
+        err instanceof Error ? err.message : "No se pudo generar el resumen del documento."
+      );
+    } finally {
+      setGeneratingSummary(false);
+    }
+  };
+
+  const handleAskSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!questionInput.trim() || askingAi) return;
+    const q = questionInput.trim();
+    setQaError(null);
+    setAskingAi(true);
+    try {
+      await onAskQuestion(document, q);
+      setQuestionInput("");
+    } catch (err: unknown) {
+      setQaError(err instanceof Error ? err.message : "Error al consultar la IA.");
+    } finally {
+      setAskingAi(false);
+    }
+  };
+
+  const handleDownloadClick = async () => {
+    if (downloading) return;
+    setDownloading(true);
+    try {
+      await onDownloadDocument(document);
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   const jsonPayload = {
-    documentId: document.id,
-    title: document.title,
-    schema: document.schemaName,
-    sha256Prefix: document.sha256Prefix,
-    status: document.status,
-    overallConfidence: Number(document.confidence.toFixed(2)),
-    extractedFields: Object.fromEntries(
-      document.fields.map((f) => [
-        f.key,
-        {
-          value: f.value,
-          confidence: Number(f.confidence.toFixed(1)),
-          verifiedByHuman: Boolean(f.verifiedByHuman),
-        },
-      ])
-    ),
+    id: document.backendId || document.id,
+    titulo: document.title,
+    archivo_original: document.fileName,
+    extension: document.extension || ".pdf",
+    tipo_mime: document.mimeType || "application/pdf",
+    tamano_bytes: document.sizeBytes || 0,
+    categoria: document.categoriaNombre || null,
+    fecha_subida: document.fechaSubida || document.ingestedAt,
+    tiene_texto_extraido: Boolean(document.hasExtractableText),
+    resumenes_guardados: summaries.length,
   };
 
   const handleCopyJson = () => {
@@ -119,62 +207,32 @@ export function InspectorPanel({
     setTimeout(() => setCopiedJson(false), 1800);
   };
 
-  const handleDownloadJson = () => {
-    const blob = new Blob([JSON.stringify(jsonPayload, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = window.document.createElement("a");
-    a.href = url;
-    a.download = `${document.id.toLowerCase()}_extracted.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const handleSaveEdit = (field: ExtractedField) => {
-    if (draftValue.trim()) {
-      onUpdateField(document.id, field.key, draftValue.trim());
-    }
-    setEditingKey(null);
-  };
-
-  const handleAskSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!questionInput.trim() || askingAi) return;
-    const q = questionInput.trim();
-    setQuestionInput("");
-    setAskingAi(true);
-    try {
-      await onAskQuestion(document, q);
-    } finally {
-      setAskingAi(false);
-    }
-  };
-
   return (
     <aside
       style={{ width }}
-      className="relative h-full bg-[#0f172a] border-l border-white/8 flex flex-col shrink-0 min-w-[380px] max-w-[640px]"
+      className="fixed inset-y-0 right-0 z-40 w-full sm:w-[440px] lg:static lg:z-auto h-full bg-[#0f172a] border-l border-white/8 flex flex-col shrink-0 lg:min-w-[380px] lg:max-w-[680px] shadow-2xl lg:shadow-none"
     >
-      {/* Left Resize Handle */}
+      {/* Desktop Resize Handle */}
       <div
         onMouseDown={handleStartDrag}
         role="separator"
         aria-orientation="vertical"
-        aria-label="Resize inspector panel"
-        className="absolute left-0 top-0 bottom-0 w-1 cursor-col-resize hover:bg-[#4f46e5]/60 transition-colors z-30"
+        aria-label="Redimensionar panel de detalle"
+        className="hidden lg:block absolute left-0 top-0 bottom-0 w-1.5 cursor-col-resize hover:bg-[#4f46e5]/60 transition-colors z-30"
       />
 
       {/* Inspector Header */}
-      <div className="px-4 py-3 border-b border-white/8 bg-[#131b2e] space-y-2.5 shrink-0">
+      <div className="px-5 py-4 border-b border-white/8 bg-[#131b2e] space-y-3 shrink-0">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <div className="flex items-center gap-2 text-[11px] font-mono tabular-nums text-[#94a3b8]">
-              <span className="text-[#c3c0ff]">{document.id}</span>
+            <div className="flex items-center gap-2 text-[12.5px] font-mono tabular-nums text-[#94a3b8]">
+              <span className="text-[#c3c0ff] font-semibold">{document.id}</span>
               <span aria-hidden="true">·</span>
-              <span>SHA256:{document.sha256Prefix}</span>
+              <span>{formatBytes(document.sizeBytes || 0)}</span>
               <span aria-hidden="true">·</span>
-              <span>{document.confidence.toFixed(1)}% OCR</span>
+              <span className="uppercase">{document.extension || ".pdf"}</span>
             </div>
-            <h2 className="text-[15px] font-semibold text-[#dae2fd] truncate mt-0.5">
+            <h2 className="text-[17px] font-semibold text-[#dae2fd] truncate mt-1">
               {document.title}
             </h2>
           </div>
@@ -182,83 +240,64 @@ export function InspectorPanel({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close inspector"
-            className="w-7 h-7 rounded flex items-center justify-center text-[#94a3b8] hover:text-white hover:bg-white/5 shrink-0"
+            aria-label="Cerrar panel de detalle"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-[#94a3b8] hover:text-white hover:bg-white/5 shrink-0"
           >
-            <X className="w-4 h-4" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center justify-between gap-2.5 flex-wrap">
           <div className="flex items-center gap-2">
-            <StatusIndicator status={document.status} />
-            <span className="text-[11px] text-[#94a3b8] truncate max-w-[170px]">
-              {document.schemaName}
+            <StatusIndicator status={document.hasExtractableText ? "validated" : "warning"} />
+            <span className="text-[12.5px] px-2.5 py-1 rounded-md bg-white/5 border border-white/10 text-[#c7c4d8] truncate max-w-[180px]">
+              {document.categoriaNombre || "Sin categoría"}
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => onReExtractDocument(document)}
-              disabled={isExtracting}
-              className="h-7 px-2.5 rounded border border-white/12 text-[11px] font-medium text-[#c7c4d8] hover:text-white hover:bg-white/5 disabled:opacity-50 flex items-center gap-1.5 transition-colors whitespace-nowrap"
-            >
-              {isExtracting ? (
-                <Loader2 className="w-3 h-3 animate-spin" />
-              ) : (
-                <RefreshCw className="w-3 h-3" />
-              )}
-              <span>{isExtracting ? "Extrayendo..." : "Re-ejecutar IA"}</span>
-            </button>
-
-            {document.status !== "validated" && (
+          <div className="flex items-center gap-2">
+            {document.backendId && (
               <button
                 type="button"
-                onClick={() => onApproveDocument(document.id)}
-                className="h-7 px-2.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-medium flex items-center gap-1 transition-colors whitespace-nowrap shadow-xs"
+                onClick={handleDownloadClick}
+                disabled={downloading}
+                className="h-9 px-3 rounded-lg border border-white/12 text-[13px] font-medium text-sky-400 hover:text-white hover:bg-sky-500/15 flex items-center gap-1.5 transition-colors whitespace-nowrap disabled:opacity-50"
+                title="Descargar archivo PDF protegido"
               >
-                <Check className="w-3 h-3" />
-                <span>Aprobar</span>
-              </button>
-            )}
-
-            {document.id.startsWith("DOC-") && (
-              <button
-                type="button"
-                onClick={() => {
-                  const numId = Number(document.id.replace("DOC-", ""));
-                  if (numId) window.open(documentsApi.getDownloadUrl(numId), "_blank");
-                }}
-                className="h-7 px-2.5 rounded border border-white/12 text-[11px] font-medium text-sky-400 hover:text-white hover:bg-sky-500/15 flex items-center gap-1.5 transition-colors whitespace-nowrap"
-                title="Descargar PDF original desde PostgreSQL"
-              >
-                <Download className="w-3 h-3" />
+                {downloading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}
                 <span>Descargar</span>
               </button>
             )}
 
-            {onDeleteDocument && (
-              <button
-                type="button"
-                onClick={() => onDeleteDocument(document.id)}
-                className="h-7 w-7 rounded border border-rose-500/30 text-rose-400 hover:bg-rose-500/20 flex items-center justify-center transition-colors shrink-0"
-                title="Eliminar documento de forma permanente"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={startEditMeta}
+              className="h-9 px-3 rounded-lg border border-white/12 text-[13px] font-medium text-[#c7c4d8] hover:text-white hover:bg-white/5 flex items-center gap-1.5 transition-colors"
+              title="Editar metadatos del documento"
+            >
+              <Edit3 className="w-4 h-4" />
+              <span>Editar</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onRequestDeleteDocument(document)}
+              className="h-9 w-9 rounded-lg border border-rose-500/30 text-rose-400 hover:bg-rose-500/20 flex items-center justify-center transition-colors shrink-0"
+              title="Eliminar documento de forma permanente"
+            >
+              <Trash2 className="w-[18px] h-[18px]" />
+            </button>
           </div>
         </div>
       </div>
 
-      {/* Inspector Tabs */}
-      <div className="px-4 border-b border-white/8 bg-[#0f172a] flex items-center gap-4 shrink-0">
+      {/* Tabs */}
+      <div className="px-5 border-b border-white/8 bg-[#0f172a] flex items-center gap-5 shrink-0 overflow-x-auto">
         {(
           [
-            { id: "ocr", label: "Campos y OCR" },
-            { id: "json", label: "Esquema JSON" },
-            { id: "synthesis", label: "Síntesis IA y Preguntas" },
+            { id: "detail", label: "Detalle y Texto PDF" },
+            { id: "ai", label: `Resúmenes IA y Preguntas (${summaries.length})` },
+            { id: "json", label: "Metadatos JSON" },
           ] as const
         ).map((tab) => {
           const active = activeTab === tab.id;
@@ -267,7 +306,7 @@ export function InspectorPanel({
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`h-9 text-[12px] font-medium border-b-2 transition-colors whitespace-nowrap ${
+              className={`h-11 text-[13.5px] font-medium border-b-2 transition-colors whitespace-nowrap ${
                 active
                   ? "border-[#4f46e5] text-[#dae2fd]"
                   : "border-transparent text-[#94a3b8] hover:text-[#dae2fd]"
@@ -279,244 +318,261 @@ export function InspectorPanel({
         })}
       </div>
 
-      {/* Tab Content */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
-        {activeTab === "ocr" && (
+      {/* Tab Body */}
+      <div className="flex-1 flex flex-col min-h-0 overflow-y-auto p-5 gap-4">
+        {activeTab === "detail" && (
           <>
-            <DocumentSheetPreview
-              document={document}
-              selectedFieldKey={selectedFieldKey}
-              onSelectField={(field) => setSelectedFieldKey(field.key)}
-            />
+            {editingMeta ? (
+              <form
+                onSubmit={handleSaveMeta}
+                className="p-4 rounded-xl bg-[#131b2e] border border-[#4f46e5]/40 space-y-3.5 shrink-0"
+              >
+                <div className="text-[13.5px] font-semibold text-[#dae2fd]">
+                  Editar Metadatos en PostgreSQL
+                </div>
+                <div>
+                  <label className="block text-[12px] font-medium text-[#94a3b8] mb-1.5">Título</label>
+                  <input
+                    type="text"
+                    required
+                    value={draftTitle}
+                    onChange={(e) => setDraftTitle(e.target.value)}
+                    className="w-full h-10 px-3 rounded-lg bg-[#0b0f19] border border-white/12 text-[13.5px] text-[#dae2fd] focus:outline-none focus:border-[#4f46e5]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[12px] font-medium text-[#94a3b8] mb-1.5">Categoría</label>
+                  <select
+                    value={draftCatId}
+                    onChange={(e) => setDraftCatId(e.target.value)}
+                    className="w-full h-10 px-3 rounded-lg bg-[#0b0f19] border border-white/12 text-[13.5px] text-[#dae2fd] focus:outline-none focus:border-[#4f46e5]"
+                  >
+                    <option value="">Sin categoría</option>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nombre}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[12px] font-medium text-[#94a3b8] mb-1.5">Descripción</label>
+                  <textarea
+                    rows={2}
+                    value={draftDesc}
+                    onChange={(e) => setDraftDesc(e.target.value)}
+                    className="w-full p-2.5 rounded-lg bg-[#0b0f19] border border-white/12 text-[13px] text-[#dae2fd] focus:outline-none focus:border-[#4f46e5]"
+                  />
+                </div>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={savingMeta}
+                    onClick={() => setEditingMeta(false)}
+                    className="h-9 px-3.5 rounded-lg border border-white/12 text-[13px] text-[#94a3b8] hover:text-white"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingMeta}
+                    className="h-9 px-4 rounded-lg bg-[#4f46e5] text-white text-[13px] font-medium flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    {savingMeta && <Loader2 className="w-4 h-4 animate-spin" />}
+                    <span>Guardar</span>
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="rounded-xl border border-white/8 bg-[#131b2e] divide-y divide-white/[0.06] text-[13.5px] shrink-0">
+                <div className="px-4 py-3 flex justify-between items-center gap-3">
+                  <span className="text-[#94a3b8]">Archivo original</span>
+                  <span className="font-mono text-[#dae2fd] truncate max-w-[240px]">{document.fileName}</span>
+                </div>
+                <div className="px-4 py-3 flex justify-between items-center gap-3">
+                  <span className="text-[#94a3b8]">Tipo MIME / Extensión</span>
+                  <span className="font-mono text-[#c7c4d8]">{document.mimeType || "application/pdf"}</span>
+                </div>
+                <div className="px-4 py-3 flex justify-between items-center gap-3">
+                  <span className="text-[#94a3b8]">Tamaño físico</span>
+                  <span className="font-mono text-[#dae2fd]">{formatBytes(document.sizeBytes || 0)}</span>
+                </div>
+                <div className="px-4 py-3 flex justify-between items-center gap-3">
+                  <span className="text-[#94a3b8]">Fecha de subida</span>
+                  <span className="font-mono text-[#c7c4d8]">{formatDateTime(document.fechaSubida)}</span>
+                </div>
+                <div className="px-4 py-3 space-y-1.5">
+                  <span className="text-[#94a3b8] block text-[12.5px]">Descripción</span>
+                  <p className="text-[#dae2fd] leading-relaxed">
+                    {document.description || "Sin descripción registrada."}
+                  </p>
+                </div>
+              </div>
+            )}
 
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-[12px] font-semibold text-[#dae2fd]">
-                  Campos Extraídos del Esquema
+            {/* Extracted Text Section (Expands vertically to fill remaining height) */}
+            <div className="flex-1 flex flex-col min-h-[220px] gap-2.5">
+              <div className="flex items-center justify-between gap-2 shrink-0">
+                <h3 className="text-[13.5px] font-semibold text-[#dae2fd] flex items-center gap-2">
+                  <FileText className="w-[18px] h-[18px] text-[#c3c0ff]" />
+                  <span>Texto Extraído (PyMuPDF)</span>
                 </h3>
-                <span className="text-[11px] font-mono tabular-nums text-[#64748b]">
-                  {document.fields.length} claves procesadas
-                </span>
+                {document.backendId && (
+                  <button
+                    type="button"
+                    disabled={isExtracting}
+                    onClick={() => onRefreshDocumentText(document)}
+                    className="h-9 px-3 rounded-lg border border-white/12 text-[12.5px] text-[#c7c4d8] hover:text-white hover:bg-white/5 flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    {isExtracting ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <RefreshCw className="w-4 h-4" />
+                    )}
+                    <span>{isExtracting ? "Extrayendo..." : "Re-extraer Texto"}</span>
+                  </button>
+                )}
               </div>
 
-              <div className="rounded-lg border border-white/8 divide-y divide-white/6 bg-[#131b2e]">
-                {document.fields.map((field) => {
-                  const isSelected = selectedFieldKey === field.key;
-                  const isEditing = editingKey === field.key;
-                  const isWarn = field.status === "warning";
-
-                  return (
-                    <div
-                      key={field.key}
-                      onClick={() => setSelectedFieldKey(field.key)}
-                      className={`p-2.5 transition-colors cursor-pointer ${
-                        isSelected ? "bg-[#4f46e5]/12" : "hover:bg-white/[0.02]"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="text-[12px] font-medium text-[#c7c4d8] truncate">
-                            {field.label}
-                          </span>
-                          <span className="font-mono text-[10px] text-[#64748b] truncate">
-                            {field.key}
-                          </span>
-                        </div>
-
-                        <div className="flex items-center gap-2 shrink-0">
-                          {field.verifiedByHuman && (
-                            <span className="text-[10px] font-mono text-[#34d399]">
-                              Verificado
-                            </span>
-                          )}
-                          <span
-                            className={`font-mono tabular-nums text-[11px] ${
-                              isWarn ? "text-[#fbbf24]" : "text-[#34d399]"
-                            }`}
-                          >
-                            {field.confidence.toFixed(1)}%
-                          </span>
-                        </div>
-                      </div>
-
-                      {isEditing ? (
-                        <div
-                          className="mt-2 flex items-center gap-1.5"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <input
-                            type="text"
-                            value={draftValue}
-                            onChange={(e) => setDraftValue(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") handleSaveEdit(field);
-                              if (e.key === "Escape") setEditingKey(null);
-                            }}
-                            autoFocus
-                            className="flex-1 h-7 px-2 rounded bg-[#0b0f19] border border-[#4f46e5] text-[12px] font-mono text-white focus:outline-none"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => handleSaveEdit(field)}
-                            className="h-7 px-2.5 rounded bg-[#4f46e5] hover:bg-[#4338ca] text-white text-[11px] font-medium"
-                          >
-                            Guardar
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setEditingKey(null)}
-                            className="h-7 px-2 rounded border border-white/12 text-[#94a3b8] hover:text-white text-[11px]"
-                          >
-                            Cancelar
-                          </button>
-                        </div>
-                      ) : (
-                        <div className="mt-1 flex items-center justify-between gap-2">
-                          <div className="text-[13px] font-mono text-[#dae2fd] break-all">
-                            {field.value}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setEditingKey(field.key);
-                              setDraftValue(field.value);
-                            }}
-                            aria-label={`Editar ${field.label}`}
-                            className="p-1 rounded text-[#64748b] hover:text-white hover:bg-white/5 shrink-0"
-                          >
-                            <Edit3 className="w-3 h-3" />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+              {document.hasExtractableText ? (
+                <pre className="flex-1 p-4 rounded-xl bg-[#060e20] border border-white/10 font-mono text-[13px] leading-relaxed text-[#dae2fd] whitespace-pre-wrap overflow-y-auto min-h-[200px]">
+                  {document.rawText}
+                </pre>
+              ) : (
+                <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/25 text-[13px] text-amber-200 flex items-start gap-3">
+                  <AlertTriangle className="w-5 h-5 text-[#fbbf24] shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <div className="font-semibold">PDF sin capa de texto seleccionable</div>
+                    <p className="text-[12.5px] text-amber-200/80 leading-relaxed">
+                      PyMuPDF no encontró texto digital incrustado (el archivo puede ser un documento escaneado como imagen). Puedes intentar re-extraer o consultar sus metadatos.
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
           </>
         )}
 
-        {activeTab === "json" && (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="text-[12px] text-[#94a3b8]">
-                Payload normalizado para <span className="text-[#dae2fd]">{document.schemaName}</span>
+        {activeTab === "ai" && (
+          <div className="space-y-5">
+            <div className="rounded-xl bg-[#131b2e] border border-white/8 p-4 space-y-3">
+              <div className="flex items-center gap-2 text-[13.5px] font-semibold text-[#dae2fd]">
+                <Sparkles className="w-[18px] h-[18px] text-[#c3c0ff]" />
+                <span>Generar Resumen con Gemini AI</span>
               </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={handleCopyJson}
-                  className="h-7 px-2.5 rounded border border-white/12 text-[11px] text-[#c7c4d8] hover:text-white hover:bg-white/5 flex items-center gap-1.5 transition-colors"
-                >
-                  {copiedJson ? <Check className="w-3 h-3 text-[#34d399]" /> : <Copy className="w-3 h-3" />}
-                  <span>{copiedJson ? "Copiado" : "Copiar"}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDownloadJson}
-                  className="h-7 px-2.5 rounded border border-white/12 text-[11px] text-[#c7c4d8] hover:text-white hover:bg-white/5 flex items-center gap-1.5 transition-colors"
-                >
-                  <Download className="w-3 h-3" />
-                  <span>Exportar</span>
-                </button>
-              </div>
+
+              <input
+                type="text"
+                value={customPrompt}
+                onChange={(e) => setCustomPrompt(e.target.value)}
+                placeholder="Instrucción opcional (ej. Resume obligaciones y fechas clave)..."
+                className="w-full h-10 px-3 rounded-lg bg-[#0b0f19] border border-white/10 focus:border-[#4f46e5] focus:outline-none text-[13px] text-[#dae2fd] placeholder:text-[#64748b]"
+              />
+
+              <button
+                type="button"
+                disabled={generatingSummary || !document.hasExtractableText}
+                onClick={handleGenerateSummary}
+                className="w-full h-10 px-4 rounded-lg bg-[#4f46e5] hover:bg-[#4338ca] disabled:opacity-50 text-white text-[13.5px] font-medium flex items-center justify-center gap-2 transition-colors"
+              >
+                {generatingSummary ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Generando resumen en el backend...</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-4 h-4" />
+                    <span>Generar y Guardar Resumen en PostgreSQL</span>
+                  </>
+                )}
+              </button>
+
+              {!document.hasExtractableText && (
+                <p className="text-[12.5px] text-[#fbbf24]">
+                  Este documento no tiene texto extraído. Ve a "Detalle y Texto PDF" para verificar la extracción primero.
+                </p>
+              )}
             </div>
 
-            <pre className="p-3.5 rounded-lg bg-[#060e20] border border-white/8 font-mono text-[11px] leading-relaxed text-[#c3c0ff] overflow-x-auto">
-              {JSON.stringify(jsonPayload, null, 2)}
-            </pre>
-          </div>
-        )}
-
-        {activeTab === "synthesis" && (
-          <div className="space-y-4">
-            {/* Executive Summary */}
-            <div className="p-3.5 rounded-lg bg-[#131b2e] border border-white/8 space-y-2">
-              <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#dae2fd]">
-                <Sparkles className="w-3.5 h-3.5 text-[#c3c0ff]" />
-                <span>Síntesis Cognitiva con Inteligencia Artificial</span>
+            <div className="space-y-2.5">
+              <div className="text-[13.5px] font-semibold text-[#dae2fd]">
+                Historial de Resúmenes Guardados ({summaries.length})
               </div>
-              <p className="text-[13px] leading-relaxed text-[#c7c4d8]">{document.summary}</p>
-            </div>
 
-            {/* Risk & Audit Flags */}
-            <div className="space-y-2">
-              <div className="text-[12px] font-semibold text-[#dae2fd]">
-                Banderas de Cumplimiento y Auditoría ({document.riskFlags.length})
-              </div>
-              {document.riskFlags.length === 0 ? (
-                <div className="p-3 rounded-lg bg-emerald-500/8 border border-emerald-500/20 text-[12px] text-[#34d399] flex items-center gap-2">
-                  <Check className="w-4 h-4 shrink-0" />
-                  <span>No se detectaron discrepancias ni banderas de riesgo normativo.</span>
+              {loadingSummaries ? (
+                <div className="p-4 flex items-center gap-2 text-[13px] text-[#94a3b8]">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Consultando resúmenes en PostgreSQL...</span>
+                </div>
+              ) : summaries.length === 0 ? (
+                <div className="p-4 rounded-xl bg-[#131b2e] border border-white/8 text-[13px] text-[#94a3b8]">
+                  No hay resúmenes guardados todavía para este documento. Genera el primero arriba.
                 </div>
               ) : (
-                <div className="space-y-2">
-                  {document.riskFlags.map((flag, i) => (
+                <div className="space-y-3">
+                  {summaries.map((s) => (
                     <div
-                      key={`${flag.clause}-${i}`}
-                      className={`p-3 rounded-lg border text-[12px] space-y-1 ${
-                        flag.severity === "high"
-                          ? "bg-rose-500/10 border-rose-500/25 text-[#ffdad6]"
-                          : flag.severity === "medium"
-                            ? "bg-amber-500/10 border-amber-500/25 text-[#fde68a]"
-                            : "bg-[#131b2e] border-white/10 text-[#c7c4d8]"
-                      }`}
+                      key={s.id}
+                      className="p-4 rounded-xl bg-[#131b2e] border border-white/8 space-y-2.5"
                     >
-                      <div className="flex items-center justify-between gap-2 font-medium">
-                        <span className="flex items-center gap-1.5">
-                          {flag.severity === "high" ? (
-                            <ShieldAlert className="w-3.5 h-3.5 text-[#f87171]" />
-                          ) : (
-                            <AlertTriangle className="w-3.5 h-3.5 text-[#fbbf24]" />
-                          )}
-                          <span>{flag.clause}</span>
+                      <div className="flex items-center justify-between gap-2 text-[11.5px] font-mono text-[#94a3b8]">
+                        <span className="px-2 py-0.5 rounded bg-[#4f46e5]/18 text-[#c3c0ff]">
+                          {s.modelo_ia}
                         </span>
-                        <span className="font-mono text-[10px] uppercase">{flag.severity}</span>
+                        <span>{formatDateTime(s.fecha_generacion)}</span>
                       </div>
-                      <p className="text-[12px] opacity-90 leading-relaxed">{flag.explanation}</p>
+                      <p className="text-[13.5px] leading-relaxed text-[#dae2fd] whitespace-pre-wrap">
+                        {s.resumen}
+                      </p>
                     </div>
                   ))}
                 </div>
               )}
             </div>
 
-            {/* Grounded Reviewer Q&A */}
-            <div className="pt-2 border-t border-white/8 space-y-2.5">
-              <div className="text-[12px] font-semibold text-[#dae2fd]">
-                Consultar al Asistente IA sobre el Documento
+            <div className="pt-4 border-t border-white/8 space-y-3">
+              <div className="text-[13.5px] font-semibold text-[#dae2fd]">
+                Preguntas sobre el Documento (Gemini)
               </div>
 
               <form onSubmit={handleAskSubmit} className="flex items-center gap-2">
                 <input
                   type="text"
+                  disabled={askingAi}
                   value={questionInput}
                   onChange={(e) => setQuestionInput(e.target.value)}
-                  placeholder="Pregunta sobre cláusulas, fechas, penalizaciones, montos..."
-                  className="flex-1 h-8 px-2.5 rounded bg-[#0b0f19] border border-white/10 focus:border-[#4f46e5] focus:outline-none text-[12px] text-[#dae2fd] placeholder:text-[#64748b]"
+                  placeholder="Pregunta sobre fechas, cláusulas, montos..."
+                  className="flex-1 h-10 px-3 rounded-lg bg-[#0b0f19] border border-white/10 focus:border-[#4f46e5] focus:outline-none text-[13px] text-[#dae2fd] placeholder:text-[#64748b]"
                 />
                 <button
                   type="submit"
                   disabled={askingAi || !questionInput.trim()}
-                  className="h-8 px-3 rounded bg-[#4f46e5] hover:bg-[#4338ca] disabled:opacity-50 text-white text-[12px] font-medium flex items-center gap-1.5 shrink-0 transition-colors"
+                  className="h-10 px-4 rounded-lg bg-[#4f46e5] hover:bg-[#4338ca] disabled:opacity-50 text-white text-[13px] font-medium flex items-center gap-1.5 shrink-0 transition-colors"
                 >
-                  {askingAi ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                  {askingAi ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                   <span>Preguntar</span>
                 </button>
               </form>
 
+              {qaError && (
+                <div className="p-3 rounded-lg bg-rose-500/15 border border-rose-500/30 text-[12.5px] text-[#ffb4ab]">
+                  {qaError}
+                </div>
+              )}
+
               {document.qaHistory && document.qaHistory.length > 0 && (
-                <div className="space-y-2 pt-1">
+                <div className="space-y-2.5 pt-1">
                   {document.qaHistory.map((item, idx) => (
                     <div
                       key={idx}
-                      className="p-2.5 rounded-lg bg-[#131b2e] border border-white/8 space-y-1.5"
+                      className="p-3.5 rounded-xl bg-[#131b2e] border border-white/8 space-y-1.5"
                     >
-                      <div className="flex items-center justify-between gap-2 text-[11px] text-[#94a3b8]">
-                        <span className="font-medium text-[#c3c0ff]">{item.question}</span>
-                        <span className="font-mono text-[10px] shrink-0">{item.timestamp}</span>
+                      <div className="flex items-center justify-between gap-2 text-[12px] text-[#94a3b8]">
+                        <span className="font-semibold text-[#c3c0ff]">{item.question}</span>
+                        <span className="font-mono text-[11px] shrink-0">{item.timestamp}</span>
                       </div>
-                      <p className="text-[12px] text-[#dae2fd] leading-relaxed whitespace-pre-wrap">
+                      <p className="text-[13px] text-[#dae2fd] leading-relaxed whitespace-pre-wrap">
                         {item.answer}
                       </p>
                     </div>
@@ -524,6 +580,25 @@ export function InspectorPanel({
                 </div>
               )}
             </div>
+          </div>
+        )}
+
+        {activeTab === "json" && (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[13px] text-[#94a3b8]">Registro en PostgreSQL</span>
+              <button
+                type="button"
+                onClick={handleCopyJson}
+                className="h-9 px-3 rounded-lg border border-white/12 text-[12.5px] text-[#c7c4d8] hover:text-white hover:bg-white/5 flex items-center gap-1.5 transition-colors"
+              >
+                {copiedJson ? <Check className="w-4 h-4 text-[#34d399]" /> : <Copy className="w-4 h-4" />}
+                <span>{copiedJson ? "Copiado" : "Copiar JSON"}</span>
+              </button>
+            </div>
+            <pre className="p-4 rounded-xl bg-[#060e20] border border-white/8 font-mono text-[12.5px] leading-relaxed text-[#c3c0ff] overflow-x-auto">
+              {JSON.stringify(jsonPayload, null, 2)}
+            </pre>
           </div>
         )}
       </div>

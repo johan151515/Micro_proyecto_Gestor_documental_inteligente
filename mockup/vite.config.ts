@@ -7,6 +7,9 @@ export default defineConfig(() => {
   return {
     base: '/gestor-documentos/',
     plugins: [react(), tailwindcss()],
+    build: {
+      sourcemap: false,
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

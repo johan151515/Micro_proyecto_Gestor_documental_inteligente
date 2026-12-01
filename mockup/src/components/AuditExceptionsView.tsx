@@ -33,30 +33,30 @@ export function AuditExceptionsView({
   };
 
   return (
-    <div className="flex-1 overflow-y-auto p-5 bg-[#0f172a]">
-      <div className="max-w-5xl mx-auto space-y-5">
-        <div className="flex items-end justify-between gap-4 border-b border-white/8 pb-4">
+    <div className="flex-1 overflow-y-auto p-5 sm:p-7 bg-[#0f172a]">
+      <div className="max-w-6xl mx-auto space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/8 pb-5">
           <div>
-            <h2 className="text-[20px] font-semibold text-[#dae2fd] tracking-tight">
+            <h2 className="text-[22px] font-bold text-[#dae2fd] tracking-tight">
               Auditoría y Gestión de Excepciones OCR
             </h2>
-            <p className="text-[13px] text-[#94a3b8] mt-1">
-              Verifica extracciones con baja confianza, resuelve anomalías de escaneo y aprueba los documentos auditados.
+            <p className="text-[14px] text-[#94a3b8] mt-1">
+              Verifica documentos sin texto extraíble o con baja confianza y ejecuta re-extracciones con PyMuPDF.
             </p>
           </div>
-          <div className="font-mono tabular-nums text-[12px] text-[#fbbf24]">
+          <div className="font-mono tabular-nums text-[13.5px] font-semibold text-[#fbbf24]">
             {exceptionDocs.length} pendientes de revisión
           </div>
         </div>
 
         {exceptionDocs.length === 0 ? (
-          <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/8 p-8 text-center space-y-2">
-            <CheckCircle2 className="w-7 h-7 text-[#34d399] mx-auto" />
-            <div className="text-[15px] font-semibold text-[#dae2fd]">
+          <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/8 p-10 text-center space-y-2.5">
+            <CheckCircle2 className="w-9 h-9 text-[#34d399] mx-auto" />
+            <div className="text-[16px] font-semibold text-[#dae2fd]">
               Todas las Excepciones han sido Resueltas
             </div>
-            <p className="text-[12px] text-[#94a3b8] max-w-md mx-auto">
-              Todos los documentos indexados cumplen actualmente con los umbrales de precisión OCR y requisitos normativos.
+            <p className="text-[13.5px] text-[#94a3b8] max-w-md mx-auto">
+              Todos los documentos indexados cuentan actualmente con texto extraído y verificación completa.
             </p>
           </div>
         ) : (
@@ -66,29 +66,29 @@ export function AuditExceptionsView({
               return (
                 <div
                   key={doc.id}
-                  className="rounded-lg border border-white/10 bg-[#131b2e] overflow-hidden"
+                  className="rounded-xl border border-white/10 bg-[#131b2e] overflow-hidden"
                 >
                   {/* Exception Card Header */}
-                  <div className="px-4 py-3 border-b border-white/8 bg-[#171f33] flex items-center justify-between gap-3 flex-wrap">
+                  <div className="px-5 py-3.5 border-b border-white/8 bg-[#171f33] flex items-center justify-between gap-3 flex-wrap">
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2 text-[11px] font-mono tabular-nums text-[#94a3b8]">
-                        <span className="text-[#c3c0ff]">{doc.id}</span>
+                      <div className="flex items-center gap-2 text-[12.5px] font-mono tabular-nums text-[#94a3b8]">
+                        <span className="text-[#c3c0ff] font-semibold">{doc.id}</span>
                         <span aria-hidden="true">·</span>
-                        <span>{doc.schemaName}</span>
+                        <span>{doc.categoriaNombre || doc.schemaName}</span>
                         <span aria-hidden="true">·</span>
-                        <span>Precisión OCR {doc.confidence.toFixed(1)}%</span>
+                        <span>Precisión {doc.confidence.toFixed(1)}%</span>
                       </div>
-                      <h3 className="text-[15px] font-semibold text-[#dae2fd] mt-0.5">
+                      <h3 className="text-[16px] font-semibold text-[#dae2fd] mt-0.5">
                         {doc.title}
                       </h3>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
                       <StatusIndicator status={doc.status} />
                       <button
                         type="button"
                         onClick={() => onSelectDocForInspector(doc)}
-                        className="h-8 px-2.5 rounded border border-white/12 text-[12px] text-[#c7c4d8] hover:text-white hover:bg-white/5 transition-colors"
+                        className="h-9 px-3.5 rounded-lg border border-white/12 text-[13px] font-medium text-[#c7c4d8] hover:text-white hover:bg-white/5 transition-colors"
                       >
                         Abrir Visor
                       </button>
@@ -103,36 +103,36 @@ export function AuditExceptionsView({
                             setReExtractingId(null);
                           }
                         }}
-                        className="h-8 px-2.5 rounded border border-white/12 text-[12px] text-[#c7c4d8] hover:text-white hover:bg-white/5 flex items-center gap-1.5"
+                        className="h-9 px-3.5 rounded-lg border border-white/12 text-[13px] font-medium text-[#c7c4d8] hover:text-white hover:bg-white/5 flex items-center gap-1.5"
                       >
                         <RefreshCw
-                          className={`w-3.5 h-3.5 ${reExtractingId === doc.id ? "animate-spin" : ""}`}
+                          className={`w-4 h-4 ${reExtractingId === doc.id ? "animate-spin" : ""}`}
                         />
-                        <span>Re-extract</span>
+                        <span>Re-extraer</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => onApproveDocument(doc.id)}
-                        className="h-8 px-3 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[12px] font-medium flex items-center gap-1.5"
+                        className="h-9 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[13px] font-medium flex items-center gap-1.5"
                       >
-                        <Check className="w-3.5 h-3.5" />
-                        <span>Approve Record</span>
+                        <Check className="w-4 h-4" />
+                        <span>Aprobar</span>
                       </button>
                     </div>
                   </div>
 
                   {/* Risk Explanations */}
                   {doc.riskFlags.length > 0 && (
-                    <div className="px-4 py-2.5 border-b border-white/8 bg-[#0b0f19]/60 space-y-1.5">
+                    <div className="px-5 py-3 border-b border-white/8 bg-[#0b0f19]/60 space-y-2">
                       {doc.riskFlags.map((flag, i) => (
                         <div
                           key={i}
-                          className="flex items-start gap-2 text-[12px] text-[#c7c4d8]"
+                          className="flex items-start gap-2.5 text-[13px] text-[#c7c4d8]"
                         >
                           {flag.severity === "high" ? (
-                            <ShieldAlert className="w-3.5 h-3.5 text-[#f87171] mt-0.5 shrink-0" />
+                            <ShieldAlert className="w-4 h-4 text-[#f87171] mt-0.5 shrink-0" />
                           ) : (
-                            <AlertTriangle className="w-3.5 h-3.5 text-[#fbbf24] mt-0.5 shrink-0" />
+                            <AlertTriangle className="w-4 h-4 text-[#fbbf24] mt-0.5 shrink-0" />
                           )}
                           <span>
                             <strong className="text-[#dae2fd] font-medium">{flag.clause}:</strong>{" "}
@@ -152,18 +152,18 @@ export function AuditExceptionsView({
                         return (
                           <div
                             key={field.key}
-                            className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                            className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                           >
-                            <div className="min-w-0 sm:w-56">
-                              <div className="text-[12px] font-medium text-[#dae2fd]">
+                            <div className="min-w-0 sm:w-64">
+                              <div className="text-[13.5px] font-semibold text-[#dae2fd]">
                                 {field.label}
                               </div>
-                              <div className="text-[11px] font-mono tabular-nums text-[#fbbf24]">
-                                {field.key} · {field.confidence.toFixed(1)}% confidence
+                              <div className="text-[12px] font-mono tabular-nums text-[#fbbf24] mt-0.5">
+                                {field.key} · {field.confidence.toFixed(1)}% confianza
                               </div>
                             </div>
 
-                            <div className="flex-1 flex items-center gap-2">
+                            <div className="flex-1 flex items-center gap-2.5">
                               <input
                                 type="text"
                                 value={val}
@@ -173,14 +173,14 @@ export function AuditExceptionsView({
                                     [compositeKey]: e.target.value,
                                   }))
                                 }
-                                className="flex-1 h-8 px-2.5 rounded bg-[#0b0f19] border border-white/12 focus:border-[#4f46e5] focus:outline-none font-mono text-[12px] text-[#dae2fd]"
+                                className="flex-1 h-10 px-3 rounded-lg bg-[#0b0f19] border border-white/12 focus:border-[#4f46e5] focus:outline-none font-mono text-[13px] text-[#dae2fd]"
                               />
                               <button
                                 type="button"
                                 onClick={() => handleVerifyField(doc.id, field.key, field.value)}
-                                className="h-8 px-3 rounded bg-[#4f46e5] hover:bg-[#4338ca] text-white text-[12px] font-medium whitespace-nowrap"
+                                className="h-10 px-4 rounded-lg bg-[#4f46e5] hover:bg-[#4338ca] text-white text-[13px] font-medium whitespace-nowrap"
                               >
-                                Verify Value
+                                Verificar Valor
                               </button>
                             </div>
                           </div>

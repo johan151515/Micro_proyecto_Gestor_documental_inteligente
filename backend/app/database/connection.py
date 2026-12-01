@@ -1,11 +1,13 @@
 import os
-from typing import Generator
+from typing import Any, Generator
+
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, Session
+from sqlalchemy.orm import Session, sessionmaker
+
 from app.core.config import settings
 
 db_url = settings.DATABASE_URL
-engine_kwargs = {"pool_pre_ping": True}
+engine_kwargs: dict[str, Any] = {"pool_pre_ping": True}
 
 # Si estamos en entorno de pruebas automatizadas, usar SQLite en memoria
 if os.environ.get("TESTING") == "True" or os.environ.get("PYTEST_CURRENT_TEST"):
